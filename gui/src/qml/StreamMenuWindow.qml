@@ -128,7 +128,7 @@ Window {
                 value: Chiaki.settings.audioVolume
                 onMoved: Chiaki.settings.audioVolume = value
                 KeyNavigation.left: closeButton
-                KeyNavigation.right: muteButton
+                KeyNavigation.right: mouseSensitivitySlider.visible ? mouseSensitivitySlider : muteButton
                 Keys.onEscapePressed: streamMenuWindow.closeRequested()
 
                 Label {
@@ -138,6 +138,62 @@ Window {
                         leftMargin: 10
                     }
                     text: ((parent.value / 128.0) * 100).toFixed(0) + qsTr("% Volume")
+                }
+            }
+
+            ToolSeparator {
+                Layout.leftMargin: -10
+                Layout.rightMargin: 10
+                visible: mouseSensitivitySlider.visible
+            }
+
+            Slider {
+                id: mouseSensitivitySlider
+                Layout.rightMargin: 20
+                orientation: Qt.Vertical
+                from: 0.1
+                to: 10
+                Layout.preferredHeight: 100
+                padding: 10
+                stepSize: 0.05
+                visible: Chiaki.settings.mouseLookEnabled
+                value: Chiaki.settings.mouseLookSensitivity
+                onMoved: Chiaki.settings.mouseLookSensitivity = value
+                KeyNavigation.left: volumeSlider
+                KeyNavigation.right: aimSensitivitySlider
+                Keys.onEscapePressed: streamMenuWindow.closeRequested()
+
+                Label {
+                    anchors {
+                        top: parent.bottom
+                        horizontalCenter: parent.horizontalCenter
+                    }
+                    text: parent.value.toFixed(2) + qsTr(" Mouse")
+                }
+            }
+
+            Slider {
+                id: aimSensitivitySlider
+                Layout.rightMargin: 20
+                orientation: Qt.Vertical
+                from: 0.1
+                to: 5
+                Layout.preferredHeight: 100
+                padding: 10
+                stepSize: 0.05
+                visible: Chiaki.settings.mouseLookEnabled
+                value: Chiaki.settings.mouseLookAimSensitivity
+                onMoved: Chiaki.settings.mouseLookAimSensitivity = value
+                KeyNavigation.left: mouseSensitivitySlider
+                KeyNavigation.right: muteButton
+                Keys.onEscapePressed: streamMenuWindow.closeRequested()
+
+                Label {
+                    anchors {
+                        top: parent.bottom
+                        horizontalCenter: parent.horizontalCenter
+                    }
+                    text: parent.value.toFixed(2) + qsTr(" Aim")
                 }
             }
 
@@ -155,7 +211,7 @@ Window {
                 enabled: Chiaki.session && Chiaki.session.connected
                 checked: Chiaki.session && !Chiaki.session.muted
                 onToggled: Chiaki.session.muted = !Chiaki.session.muted
-                KeyNavigation.left: volumeSlider
+                KeyNavigation.left: aimSensitivitySlider.visible ? aimSensitivitySlider : volumeSlider
                 KeyNavigation.right: zoomButton
                 Keys.onReturnPressed: toggled()
                 Keys.onEscapePressed: streamMenuWindow.closeRequested()

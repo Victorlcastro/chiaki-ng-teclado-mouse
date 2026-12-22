@@ -996,6 +996,140 @@ void Settings::SetMouseTouchEnabled(bool enabled)
 	settings.setValue("settings/mouse_touch_enabled", enabled);
 }
 
+bool Settings::GetMouseLookEnabled() const
+{
+	return settings.value("settings/mouse_look_enabled", true).toBool();
+}
+void Settings::SetMouseLookEnabled(bool enabled)
+{
+	settings.setValue("settings/mouse_look_enabled", enabled);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+float Settings::GetMouseLookSensitivity() const
+{
+	return qBound(0.05f, settings.value("settings/mouse_look_sensitivity", 1.0).toFloat(), 10.0f);
+}
+void Settings::SetMouseLookSensitivity(float sensitivity)
+{
+	settings.setValue("settings/mouse_look_sensitivity", sensitivity);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+float Settings::GetMouseLookVerticalRatio() const
+{
+	return qBound(0.1f, settings.value("settings/mouse_look_vertical_ratio", 1.0).toFloat(), 3.0f);
+}
+void Settings::SetMouseLookVerticalRatio(float ratio)
+{
+	settings.setValue("settings/mouse_look_vertical_ratio", ratio);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+bool Settings::GetMouseLookInvertY() const
+{
+	return settings.value("settings/mouse_look_invert_y", false).toBool();
+}
+void Settings::SetMouseLookInvertY(bool invert)
+{
+	settings.setValue("settings/mouse_look_invert_y", invert);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+int Settings::GetMouseLookAntiDeadzone() const
+{
+	return qBound(0, settings.value("settings/mouse_look_anti_deadzone", 15).toInt(), 50);
+}
+void Settings::SetMouseLookAntiDeadzone(int percent)
+{
+	settings.setValue("settings/mouse_look_anti_deadzone", percent);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+float Settings::GetMouseLookExponent() const
+{
+	return qBound(0.3f, settings.value("settings/mouse_look_exponent", 0.6).toFloat(), 2.0f);
+}
+void Settings::SetMouseLookExponent(float exponent)
+{
+	settings.setValue("settings/mouse_look_exponent", exponent);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+int Settings::GetMouseLookSmoothing() const
+{
+	return qBound(0, settings.value("settings/mouse_look_smoothing_ms", 16).toInt(), 100);
+}
+void Settings::SetMouseLookSmoothing(int ms)
+{
+	settings.setValue("settings/mouse_look_smoothing_ms", ms);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+int Settings::GetMouseLookCarry() const
+{
+	return qBound(0, settings.value("settings/mouse_look_carry_ms", 150).toInt(), 500);
+}
+void Settings::SetMouseLookCarry(int ms)
+{
+	settings.setValue("settings/mouse_look_carry_ms", ms);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+float Settings::GetMouseLookAimSensitivity() const
+{
+	return qBound(0.1f, settings.value("settings/mouse_look_aim_sensitivity", 1.0).toFloat(), 5.0f);
+}
+void Settings::SetMouseLookAimSensitivity(float sensitivity)
+{
+	settings.setValue("settings/mouse_look_aim_sensitivity", sensitivity);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+float Settings::GetMouseLookAimExponent() const
+{
+	return qBound(0.3f, settings.value("settings/mouse_look_aim_exponent", 0.7).toFloat(), 2.0f);
+}
+void Settings::SetMouseLookAimExponent(float exponent)
+{
+	settings.setValue("settings/mouse_look_aim_exponent", exponent);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+int Settings::GetMouseLookAimSmoothing() const
+{
+	return qBound(0, settings.value("settings/mouse_look_aim_smoothing_ms", 32).toInt(), 100);
+}
+void Settings::SetMouseLookAimSmoothing(int ms)
+{
+	settings.setValue("settings/mouse_look_aim_smoothing_ms", ms);
+	emit KeyboardMouseSettingsUpdated();
+}
+
+KeyboardMouseInput::MouseConfig Settings::GetMouseLookConfig() const
+{
+	KeyboardMouseInput::MouseConfig config;
+	config.sensitivity = GetMouseLookSensitivity();
+	config.vertical_ratio = GetMouseLookVerticalRatio();
+	config.invert_y = GetMouseLookInvertY();
+	config.anti_deadzone = GetMouseLookAntiDeadzone() / 100.0f;
+	config.exponent = GetMouseLookExponent();
+	config.smoothing_ms = GetMouseLookSmoothing();
+	config.carry_ms = GetMouseLookCarry();
+	return config;
+}
+
+KeyboardMouseInput::MouseConfig Settings::GetMouseLookAimConfig() const
+{
+	KeyboardMouseInput::MouseConfig config = GetMouseLookConfig();
+	config.sensitivity *= GetMouseLookAimSensitivity();
+	config.exponent = GetMouseLookAimExponent();
+	config.smoothing_ms = GetMouseLookAimSmoothing();
+	// The crosshair has to stop with the hand
+	config.carry_ms = std::min(config.carry_ms, 30.0f);
+	return config;
+}
+
 
 bool Settings::GetDpadTouchEnabled() const
 {
@@ -2393,111 +2527,97 @@ QString Settings::GetChiakiControllerButtonName(int button)
 		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X) : return tr("Right Stick X");
 		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y) : return tr("Right Stick Y");
 		case static_cast<int>(ControllerButtonExt::MISC1) : return tr("MIC");
+		case static_cast<int>(ControllerButtonExt::MOUSE_TO_TOUCHPAD) : return tr("Mouse To Touchpad");
+		case static_cast<int>(ControllerButtonExt::SLOW_WALK) : return tr("Slow Walk");
 		default: return "Unknown";
 	}
 }
 
-void Settings::SetControllerButtonMapping(int chiaki_button, Qt::Key key)
+static const QMap<int, int> &DefaultKeyMapping()
 {
-	auto button_name = GetChiakiControllerButtonName(chiaki_button).replace(' ', '_').toLower();
-	settings.setValue("keymap/" + button_name, QKeySequence(key).toString());
-}
-
-QMap<int, Qt::Key> Settings::GetControllerMapping()
-{
-	// Initialize with default values
-	QMap<int, Qt::Key> result =
+	static const QMap<int, int> mapping =
 	{
-		{CHIAKI_CONTROLLER_BUTTON_CROSS     , Qt::Key::Key_Return},
-		{CHIAKI_CONTROLLER_BUTTON_MOON      , Qt::Key::Key_Backspace},
-		{CHIAKI_CONTROLLER_BUTTON_BOX       , Qt::Key::Key_Backslash},
-		{CHIAKI_CONTROLLER_BUTTON_PYRAMID   , Qt::Key::Key_C},
+		{CHIAKI_CONTROLLER_BUTTON_CROSS     , Qt::Key::Key_Space},
+		{CHIAKI_CONTROLLER_BUTTON_MOON      , Qt::Key::Key_C},
+		{CHIAKI_CONTROLLER_BUTTON_BOX       , Qt::Key::Key_R},
+		{CHIAKI_CONTROLLER_BUTTON_PYRAMID   , Qt::Key::Key_E},
 		{CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT , Qt::Key::Key_Left},
 		{CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT, Qt::Key::Key_Right},
 		{CHIAKI_CONTROLLER_BUTTON_DPAD_UP   , Qt::Key::Key_Up},
 		{CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN , Qt::Key::Key_Down},
-		{CHIAKI_CONTROLLER_BUTTON_L1        , Qt::Key::Key_2},
-		{CHIAKI_CONTROLLER_BUTTON_R1        , Qt::Key::Key_3},
-		{CHIAKI_CONTROLLER_BUTTON_L3        , Qt::Key::Key_5},
-		{CHIAKI_CONTROLLER_BUTTON_R3        , Qt::Key::Key_6},
-		{CHIAKI_CONTROLLER_BUTTON_OPTIONS   , Qt::Key::Key_O},
-		{CHIAKI_CONTROLLER_BUTTON_SHARE     , Qt::Key::Key_F},
-		{CHIAKI_CONTROLLER_BUTTON_TOUCHPAD  , Qt::Key::Key_T},
-		{CHIAKI_CONTROLLER_BUTTON_PS        , Qt::Key::Key_Escape},
-		{CHIAKI_CONTROLLER_ANALOG_BUTTON_L2 , Qt::Key::Key_1},
-		{CHIAKI_CONTROLLER_ANALOG_BUTTON_R2 , Qt::Key::Key_4},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_UP)   , Qt::Key::Key_BracketRight},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_DOWN) , Qt::Key::Key_BracketLeft},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_UP)   , Qt::Key::Key_Insert},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_DOWN) , Qt::Key::Key_Delete},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_UP)  , Qt::Key::Key_Equal},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_DOWN), Qt::Key::Key_Minus},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_UP)  , Qt::Key::Key_PageUp},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_DOWN), Qt::Key::Key_PageDown}
+		{CHIAKI_CONTROLLER_BUTTON_L1        , Qt::Key::Key_Q},
+		{CHIAKI_CONTROLLER_BUTTON_R1        , Qt::Key::Key_F},
+		{CHIAKI_CONTROLLER_BUTTON_L3        , Qt::Key::Key_Shift},
+		{CHIAKI_CONTROLLER_BUTTON_R3        , KeyboardMouseInput::MouseButton(Qt::MiddleButton)},
+		{CHIAKI_CONTROLLER_BUTTON_OPTIONS   , Qt::Key::Key_Escape},
+		{CHIAKI_CONTROLLER_BUTTON_SHARE     , Qt::Key::Key_B},
+		{CHIAKI_CONTROLLER_BUTTON_TOUCHPAD  , Qt::Key::Key_Tab},
+		{CHIAKI_CONTROLLER_BUTTON_PS        , Qt::Key::Key_Home},
+		{CHIAKI_CONTROLLER_ANALOG_BUTTON_L2 , KeyboardMouseInput::MouseButton(Qt::RightButton)},
+		{CHIAKI_CONTROLLER_ANALOG_BUTTON_R2 , KeyboardMouseInput::MouseButton(Qt::LeftButton)},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_UP)   , Qt::Key::Key_D},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_DOWN) , Qt::Key::Key_A},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_UP)   , Qt::Key::Key_W},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_DOWN) , Qt::Key::Key_S},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_UP)  , Qt::Key::Key_L},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_DOWN), Qt::Key::Key_J},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_UP)  , Qt::Key::Key_I},
+		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_DOWN), Qt::Key::Key_K},
+		{static_cast<int>(ControllerButtonExt::MOUSE_TO_TOUCHPAD), Qt::Key::Key_G},
+		{static_cast<int>(ControllerButtonExt::SLOW_WALK)        , Qt::Key::Key_CapsLock},
 	};
+	return mapping;
+}
 
-	// Then fill in from settings
-	auto chiaki_buttons = result.keys();
-	for(auto chiaki_button : chiaki_buttons)
+static QString KeyMappingSettingsKey(int chiaki_button)
+{
+	return "keymap/" + Settings::GetChiakiControllerButtonName(chiaki_button).replace(' ', '_').toLower();
+}
+
+void Settings::SetControllerButtonMapping(int chiaki_button, int input)
+{
+	settings.setValue(KeyMappingSettingsKey(chiaki_button), KeyboardMouseInput::InputToString(input));
+	emit KeyboardMouseSettingsUpdated();
+}
+
+QMap<int, int> Settings::GetControllerMapping() const
+{
+	QMap<int, int> result = DefaultKeyMapping();
+	for(auto it = result.begin(); it != result.end(); ++it)
 	{
-		auto button_name = GetChiakiControllerButtonName(chiaki_button).replace(' ', '_').toLower();
-		if(settings.contains("keymap/" + button_name))
-			result[static_cast<int>(chiaki_button)] = QKeySequence(settings.value("keymap/" + button_name).toString())[0].key();
+		const QString key = KeyMappingSettingsKey(it.key());
+		if(!settings.contains(key))
+			continue;
+		const int input = KeyboardMouseInput::InputFromString(settings.value(key).toString());
+		if(input >= 0)
+			it.value() = input;
 	}
-
 	return result;
 }
 
 void Settings::ClearKeyMapping()
 {
-	// Initialize with default values
-	QMap<int, Qt::Key> result =
-	{
-		{CHIAKI_CONTROLLER_BUTTON_CROSS     , Qt::Key::Key_Return},
-		{CHIAKI_CONTROLLER_BUTTON_MOON      , Qt::Key::Key_Backspace},
-		{CHIAKI_CONTROLLER_BUTTON_BOX       , Qt::Key::Key_Backslash},
-		{CHIAKI_CONTROLLER_BUTTON_PYRAMID   , Qt::Key::Key_C},
-		{CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT , Qt::Key::Key_Left},
-		{CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT, Qt::Key::Key_Right},
-		{CHIAKI_CONTROLLER_BUTTON_DPAD_UP   , Qt::Key::Key_Up},
-		{CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN , Qt::Key::Key_Down},
-		{CHIAKI_CONTROLLER_BUTTON_L1        , Qt::Key::Key_2},
-		{CHIAKI_CONTROLLER_BUTTON_R1        , Qt::Key::Key_3},
-		{CHIAKI_CONTROLLER_BUTTON_L3        , Qt::Key::Key_5},
-		{CHIAKI_CONTROLLER_BUTTON_R3        , Qt::Key::Key_6},
-		{CHIAKI_CONTROLLER_BUTTON_OPTIONS   , Qt::Key::Key_O},
-		{CHIAKI_CONTROLLER_BUTTON_SHARE     , Qt::Key::Key_F},
-		{CHIAKI_CONTROLLER_BUTTON_TOUCHPAD  , Qt::Key::Key_T},
-		{CHIAKI_CONTROLLER_BUTTON_PS        , Qt::Key::Key_Escape},
-		{CHIAKI_CONTROLLER_ANALOG_BUTTON_L2 , Qt::Key::Key_1},
-		{CHIAKI_CONTROLLER_ANALOG_BUTTON_R2 , Qt::Key::Key_4},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_UP)   , Qt::Key::Key_BracketRight},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_DOWN) , Qt::Key::Key_BracketLeft},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_UP)   , Qt::Key::Key_Insert},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_DOWN) , Qt::Key::Key_Delete},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_UP)  , Qt::Key::Key_Equal},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_DOWN), Qt::Key::Key_Minus},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_UP)  , Qt::Key::Key_PageUp},
-		{static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_DOWN), Qt::Key::Key_PageDown}
-	};
-
-	// Then fill in from settings
-	auto chiaki_buttons = result.keys();
-	for(auto chiaki_button : chiaki_buttons)
-	{
-		auto button_name = GetChiakiControllerButtonName(chiaki_button).replace(' ', '_').toLower();
-		if(settings.contains("keymap/" + button_name))
-			settings.remove("keymap/" + button_name);
-	}
+	const auto chiaki_buttons = DefaultKeyMapping().keys();
+	for(int chiaki_button : chiaki_buttons)
+		settings.remove(KeyMappingSettingsKey(chiaki_button));
+	emit KeyboardMouseSettingsUpdated();
 }
 
-QMap<Qt::Key, int> Settings::GetControllerMappingForDecoding()
+void Settings::ApplyKeyboardMousePreset()
 {
-	auto map = GetControllerMapping();
-	QMap<Qt::Key, int> result;
-	for(auto it = map.begin(); it != map.end(); ++it)
+	settings.setValue("settings/keyboard_enabled", true);
+	settings.setValue("settings/mouse_look_enabled", true);
+	ClearKeyMapping();
+}
+
+QMultiMap<int, int> Settings::GetControllerMappingForDecoding() const
+{
+	const auto map = GetControllerMapping();
+	QMultiMap<int, int> result;
+	for(auto it = map.cbegin(); it != map.cend(); ++it)
 	{
-		result[it.value()] = it.key();
+		if(it.value() != KeyboardMouseInput::UNBOUND)
+			result.insert(it.value(), it.key());
 	}
 	return result;
 }

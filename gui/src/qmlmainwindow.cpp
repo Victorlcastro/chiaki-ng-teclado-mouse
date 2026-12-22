@@ -2760,6 +2760,7 @@ void QmlMainWindow::grabInput()
     grab_input++;
     if (session)
         session->BlockInput(grab_input);
+    updateMouseCapture();
 }
 
 void QmlMainWindow::releaseInput()
@@ -2771,6 +2772,89 @@ void QmlMainWindow::releaseInput()
         setCursor(Qt::BlankCursor);
     if (session)
         session->BlockInput(grab_input);
+    updateMouseCapture();
+}
+
+void QmlMainWindow::updateMouseCapture()
+{
+    const bool capture = session && has_video && !grab_input && mouse_capture_wanted
+        && QGuiApplication::focusWindow() == this && settings->GetMouseLookEnabled();
+    if (capture == mouse_captured)
+        return;
+    mouse_captured = capture;
+
+#ifdef Q_OS_WIN
+    // Raw input has the movement of the mouse itself, without pointer acceleration or screen edges
+    RAWINPUTDEVICE device = {};
+    device.usUsagePage = 0x01; // generic desktop
+    device.usUsage = 0x02; // mouse
+    device.dwFlags = capture ? 0 : RIDEV_REMOVE;
+    device.hwndTarget = capture ? reinterpret_cast<HWND>(winId()) : nullptr;
+    if (!RegisterRawInputDevices(&device, 1, sizeof(device)))
+        qCWarning(chiakiGui) << "Failed to" << (capture ? "register" : "unregister") << "raw mouse input:" << GetLastError();
+    raw_mouse_absolute_valid = false;
+    if (!capture)
+        ClipCursor(nullptr);
+#else
+    setMouseGrabEnabled(capture);
+#endif
+    if (capture) {
+        setCursor(Qt::BlankCursor);
+        confineCursor();
+    } else {
+        setCursor(Qt::ArrowCursor);
+    }
+    if (session)
+        session->SetMouseCaptured(capture);
+    emit mouseCapturedChanged();
+    scheduleUpdate(true, UpdateRequestReason::Unknown);
+}
+
+void QmlMainWindow::confineCursor()
+{
+    if (!mouse_captured)
+        return;
+#ifdef Q_OS_WIN
+    // Keep the hidden cursor on one pixel so that no click lands outside of the window
+    RECT rect;
+    const HWND hwnd = reinterpret_cast<HWND>(winId());
+    if (!GetClientRect(hwnd, &rect))
+        return;
+    POINT center = {(rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2};
+    ClientToScreen(hwnd, &center);
+    const RECT clip = {center.x, center.y, center.x + 1, center.y + 1};
+    ClipCursor(&clip);
+#else
+    QCursor::setPos(mapToGlobal(QPoint(width() / 2, height() / 2)));
+#endif
+}
+
+bool QmlMainWindow::nativeEvent(const QByteArray &event_type, void *message, qintptr *result)
+{
+#ifdef Q_OS_WIN
+    const MSG *msg = static_cast<const MSG *>(message);
+    if (mouse_captured && session && msg->message == WM_INPUT) {
+        RAWINPUT raw;
+        UINT size = sizeof(raw);
+        const UINT read = GetRawInputData(reinterpret_cast<HRAWINPUT>(msg->lParam), RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER));
+        if (read != static_cast<UINT>(-1) && raw.header.dwType == RIM_TYPEMOUSE) {
+            QPoint motion(raw.data.mouse.lLastX, raw.data.mouse.lLastY);
+            if (raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) {
+                // Remote desktops and virtual machines report a position, normalized to 0..65535
+                const bool virtual_desktop = raw.data.mouse.usFlags & MOUSE_VIRTUAL_DESKTOP;
+                const QPoint position(
+                    MulDiv(motion.x(), GetSystemMetrics(virtual_desktop ? SM_CXVIRTUALSCREEN : SM_CXSCREEN), 65535),
+                    MulDiv(motion.y(), GetSystemMetrics(virtual_desktop ? SM_CYVIRTUALSCREEN : SM_CYSCREEN), 65535));
+                motion = raw_mouse_absolute_valid ? position - raw_mouse_absolute : QPoint();
+                raw_mouse_absolute = position;
+                raw_mouse_absolute_valid = true;
+            }
+            if (!motion.isNull())
+                session->HandleMouseMotion(motion.x(), motion.y());
+        }
+    }
+#endif
+    return QWindow::nativeEvent(event_type, message, result);
 }
 
 void QmlMainWindow::requestOverlayUpdate()
@@ -5247,6 +5331,8 @@ renderer_backend_ready:
             }
             startup_video_visible_pending.storeRelease(0);
         }
+        mouse_capture_wanted = true;
+        updateMouseCapture();
         if(session && exit_app_on_stream_exit)
         {
             connect(session, &StreamSession::SessionQuit, qGuiApp, &QGuiApplication::quit);
@@ -5853,6 +5939,7 @@ void QmlMainWindow::completeStartupVideoVisibility(quint64 generation)
     startup_first_real_frame_queued_pending_visibility.storeRelease(0);
     if (!grab_input && settings->GetHideCursor())
         setCursor(Qt::BlankCursor);
+    updateMouseCapture();
     emit hasVideoChanged();
     startup_video_visible_refresh_pending.storeRelease(1);
     armQuickNeedSync("completeStartupVideoVisibility");
@@ -7657,12 +7744,24 @@ bool QmlMainWindow::handleShortcut(QKeyEvent *event)
             else
                 normalTime();
             return true;
+        case Qt::Key_F9:
+            if (!session || !has_video || grab_input || !settings->GetMouseLookEnabled())
+                break;
+            if (!event->isAutoRepeat()) {
+                mouse_capture_wanted = !mouse_captured;
+                updateMouseCapture();
+            }
+            return true;
         default:
             break;
         }
     }
 
     if (!event->modifiers().testFlag(Qt::ControlModifier))
+        return false;
+
+    // With Ctrl as a game button, Ctrl+S or Ctrl+Q happen while playing. F9 gives the shortcuts back
+    if (mouse_captured && session && session->IsKeyboardMouseInputBound(Qt::Key_Control))
         return false;
 
     switch (event->key()) {
@@ -7710,6 +7809,26 @@ bool QmlMainWindow::event(QEvent *event)
         if (static_cast<QMouseEvent*>(event)->source() != Qt::MouseEventNotSynthesized)
             return true;
         if (session && !grab_input) {
+            if (has_video && settings->GetMouseLookEnabled()) {
+                if (!mouse_captured) {
+                    // This click only takes the mouse back, the game shouldn't see it
+                    if (event->type() == QEvent::MouseButtonPress) {
+                        mouse_capture_wanted = true;
+                        updateMouseCapture();
+                    }
+                    return true;
+                }
+                if (event->type() == QEvent::MouseMove) {
+#ifndef Q_OS_WIN
+                    const QPointF motion = static_cast<QMouseEvent*>(event)->position() - QPointF(width() / 2, height() / 2);
+                    if (!motion.isNull()) {
+                        session->HandleMouseMotion(motion.x(), motion.y());
+                        confineCursor();
+                    }
+#endif
+                    return true;
+                }
+            }
             if (event->type() == QEvent::MouseMove)
                 session->HandleMouseMoveEvent(static_cast<QMouseEvent*>(event), width(), height());
             else if (event->type() == QEvent::MouseButtonPress)
@@ -7721,7 +7840,7 @@ bool QmlMainWindow::event(QEvent *event)
         QGuiApplication::sendEvent(quick_window, event);
         break;
     case QEvent::MouseButtonDblClick:
-        if(!settings->GetFullscreenDoubleClickEnabled())
+        if(!settings->GetFullscreenDoubleClickEnabled() || mouse_captured)
             break;
         if (session && !grab_input) {
             if (windowState() != Qt::WindowFullScreen)
@@ -7730,7 +7849,28 @@ bool QmlMainWindow::event(QEvent *event)
                 normalTime();
         }
         break;
+    case QEvent::Wheel:
+        if (session && !grab_input) {
+            session->HandleWheelEvent(static_cast<QWheelEvent*>(event));
+            return true;
+        }
+        QGuiApplication::sendEvent(quick_window, event);
+        break;
+    case QEvent::FocusIn:
+        updateMouseCapture();
+        break;
+    case QEvent::FocusOut:
+        // Key releases go to the other window from now on
+        if (session)
+            session->ReleaseKeyboardMouse();
+        // Don't take the mouse as soon as the focus returns, the user may be about to move the window
+        if (mouse_captured)
+            mouse_capture_wanted = false;
+        updateMouseCapture();
+        break;
     case QEvent::KeyPress:
+        last_key = static_cast<QKeyEvent*>(event)->key();
+        last_key_input = KeyboardMouseInput::InputFromKeyEvent(static_cast<QKeyEvent*>(event));
         if (handleShortcut(static_cast<QKeyEvent*>(event)))
             return true;
     case QEvent::KeyRelease:
@@ -7787,6 +7927,7 @@ bool QmlMainWindow::event(QEvent *event)
         else if(session && settings->GetWindowType() == WindowType::AdjustableResolution && isStreamWindowAdjustable())
             settings->SetStreamGeometry(geometry());
         updateStatsOverlayGeometry();
+        confineCursor();
         break;
     case QEvent::Resize:
         if(!session && isWindowAdjustable())
@@ -7796,6 +7937,7 @@ bool QmlMainWindow::event(QEvent *event)
         if (isExposed())
             updateSwapchain();
         updateStatsOverlayGeometry();
+        confineCursor();
         break;
     default:
         break;

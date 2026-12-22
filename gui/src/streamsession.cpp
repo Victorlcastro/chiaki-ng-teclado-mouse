@@ -26,6 +26,7 @@
 #define STEAMDECK_HAPTIC_CONNECT_DELAY_MS 1100
 #define NEW_DPAD_TOUCH_INTERVAL_MS 500
 #define DPAD_TOUCH_UPDATE_INTERVAL_MS 10
+#define KEYBOARD_MOUSE_UPDATE_INTERVAL_MS 8
 #define STEAMDECK_HAPTIC_PACKETS_PER_ANALYSIS 4 // send packets every interval * packets per analysis
 #define RUMBLE_HAPTICS_PACKETS_PER_RUMBLE 3
 #define STEAMDECK_HAPTIC_SAMPLING_RATE 3000
@@ -275,7 +276,6 @@ StreamSessionConnectInfo::StreamSessionConnectInfo(
 		bool stretch)
 	: settings(settings)
 {
-	key_map = settings->GetControllerMappingForDecoding();
 	decoder = settings->GetDecoder();
 	hw_decoder = settings->GetHardwareDecoder();
 	hw_device_ctx = nullptr;
@@ -513,7 +513,18 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		PS_TOUCHPAD_MAX_Y = PS4_TOUCHPAD_MAX_Y;
 	}
 
-	chiaki_controller_state_set_idle(&keyboard_state);
+	mouse_captured = false;
+	wheel_delta = 0;
+	chiaki_controller_state_set_idle(&mouse_touch_state);
+	keyboard_mouse.SetTouchpadSize(PS_TOUCHPAD_MAX_X, PS_TOUCHPAD_MAX_Y);
+	ApplyKeyboardMouseSettings(connect_info.settings);
+	connect(connect_info.settings, &Settings::KeyboardMouseSettingsUpdated, this, [this, settings = connect_info.settings] {
+		ApplyKeyboardMouseSettings(settings);
+	});
+	keyboard_mouse_timer = new QTimer(this);
+	keyboard_mouse_timer->setTimerType(Qt::PreciseTimer);
+	keyboard_mouse_timer->setInterval(KEYBOARD_MOUSE_UPDATE_INTERVAL_MS);
+	connect(keyboard_mouse_timer, &QTimer::timeout, this, &StreamSession::TickKeyboardMouse);
 	chiaki_controller_state_set_idle(&touch_state);
 	touch_tracker=QMap<int, uint8_t>();
 	mouse_touch_id=-1;
@@ -666,7 +677,6 @@ StreamSession::StreamSession(const StreamSessionConnectInfo &connect_info, QObje
 		sdeck_timer->start(STEAMDECK_UPDATE_INTERVAL_MS);
 	}
 #endif
-	key_map = connect_info.key_map;
 	if (connect_info.enable_dualsense)
 	{
 		InitHaptics();
@@ -901,16 +911,28 @@ void StreamSession::GoHome()
 
 void StreamSession::HandleMousePressEvent(QMouseEvent *event)
 {
+	const int input = KeyboardMouseInput::MouseButton(event->button());
+	if(mouse_captured || keyboard_mouse.IsBound(input))
+	{
+		if(keyboard_mouse.Press(input))
+			SendFeedbackState();
+		return;
+	}
 	if(!mouse_touch_enabled)
 		return;
 	// left button for touchpad gestures, others => touchpad click
 	if (event->button() != Qt::MouseButton::LeftButton)
-		keyboard_state.buttons |= CHIAKI_CONTROLLER_BUTTON_TOUCHPAD;
+		mouse_touch_state.buttons |= CHIAKI_CONTROLLER_BUTTON_TOUCHPAD;
 	SendFeedbackState();
 }
 
 void StreamSession::HandleMouseReleaseEvent(QMouseEvent *event)
 {
+	if(keyboard_mouse.Release(KeyboardMouseInput::MouseButton(event->button())))
+	{
+		SendFeedbackState();
+		return;
+	}
 	if(!mouse_touch_enabled)
 		return;
 	// left button => end of touchpad gesture
@@ -918,88 +940,137 @@ void StreamSession::HandleMouseReleaseEvent(QMouseEvent *event)
 	{
 		if(mouse_touch_id >= 0)
 		{
-			chiaki_controller_state_stop_touch(&keyboard_state, (uint8_t)mouse_touch_id);
+			chiaki_controller_state_stop_touch(&mouse_touch_state, (uint8_t)mouse_touch_id);
 			mouse_touch_id = -1;
 		}
 	}
-	keyboard_state.buttons &= ~CHIAKI_CONTROLLER_BUTTON_TOUCHPAD;
+	mouse_touch_state.buttons &= ~CHIAKI_CONTROLLER_BUTTON_TOUCHPAD;
 	SendFeedbackState();
 }
 
 void StreamSession::HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal height)
 {
-	if(!mouse_touch_enabled)
+	if(!mouse_touch_enabled || mouse_captured)
 		return;
 	// left button with move => touchpad gesture, otherwise ignore
-	if (event->buttons() == Qt::LeftButton)
+	if (event->buttons() == Qt::LeftButton && !keyboard_mouse.IsBound(KeyboardMouseInput::MouseButton(Qt::LeftButton)))
 	{
-		float x = std::clamp(0.0, event->scenePosition().x(), width);
-		float y = std::clamp(0.0, event->scenePosition().y(), height);
+		float x = std::clamp(event->scenePosition().x(), 0.0, width);
+		float y = std::clamp(event->scenePosition().y(), 0.0, height);
 		float psx = x * (PS_TOUCHPAD_MAX_X / width);
 		float psy = y * (PS_TOUCHPAD_MAX_Y / height);
 		// if touch id is set, move, otherwise start
 		if(mouse_touch_id >= 0)
-			chiaki_controller_state_set_touch_pos(&keyboard_state, (uint8_t)mouse_touch_id, (uint16_t)psx, (uint16_t)psy);
+			chiaki_controller_state_set_touch_pos(&mouse_touch_state, (uint8_t)mouse_touch_id, (uint16_t)psx, (uint16_t)psy);
 		else
-			mouse_touch_id=chiaki_controller_state_start_touch(&keyboard_state, (uint16_t)psx, (uint16_t)psy);	
+			mouse_touch_id=chiaki_controller_state_start_touch(&mouse_touch_state, (uint16_t)psx, (uint16_t)psy);
 	}
 	SendFeedbackState();
 }
 
+void StreamSession::HandleWheelEvent(QWheelEvent *event)
+{
+	// High resolution wheels report fractions of a notch
+	const int notch = QWheelEvent::DefaultDeltasPerStep;
+	const int delta = event->angleDelta().y();
+	if((delta > 0) != (wheel_delta > 0))
+		wheel_delta = 0;
+	wheel_delta += delta;
+	for(; wheel_delta >= notch; wheel_delta -= notch)
+		keyboard_mouse.WheelNotch(KeyboardMouseInput::WHEEL_UP);
+	for(; wheel_delta <= -notch; wheel_delta += notch)
+		keyboard_mouse.WheelNotch(KeyboardMouseInput::WHEEL_DOWN);
+	UpdateKeyboardMouseTimer();
+}
+
 void StreamSession::HandleKeyboardEvent(QKeyEvent *event)
 {
-	if(!keyboard_controller_enabled)
-		return;
-	if(key_map.contains(Qt::Key(event->key())) == false)
-		return;
-
 	if(event->isAutoRepeat())
 		return;
 
-	int button = key_map[Qt::Key(event->key())];
-	bool press_event = event->type() == QEvent::Type::KeyPress;
-
-	switch(button)
+	const quint32 scan_code = event->nativeScanCode();
+	bool changed;
+	if(event->type() == QEvent::Type::KeyPress)
 	{
-		case CHIAKI_CONTROLLER_ANALOG_BUTTON_L2:
-			keyboard_state.l2_state = press_event ? 0xff : 0;
-			break;
-		case CHIAKI_CONTROLLER_ANALOG_BUTTON_R2:
-			keyboard_state.r2_state = press_event ? 0xff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_UP):
-			keyboard_state.right_y = press_event ? -0x7fff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_DOWN):
-			keyboard_state.right_y = press_event ? 0x7fff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_UP):
-			keyboard_state.right_x = press_event ? 0x7fff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_DOWN):
-			keyboard_state.right_x = press_event ? -0x7fff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_UP):
-			keyboard_state.left_y = press_event ? -0x7fff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_DOWN):
-			keyboard_state.left_y = press_event ? 0x7fff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_UP):
-			keyboard_state.left_x = press_event ? 0x7fff : 0;
-			break;
-		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_DOWN):
-			keyboard_state.left_x = press_event ? -0x7fff : 0;
-			break;
-		default:
-			if(press_event)
-				keyboard_state.buttons |= button;
-			else
-				keyboard_state.buttons &= ~button;
-			break;
+		if(!keyboard_controller_enabled)
+			return;
+		const int input = KeyboardMouseInput::InputFromKeyEvent(event);
+		if(scan_code)
+			held_keys.insert(scan_code, input);
+		changed = keyboard_mouse.Press(input);
+	}
+	else
+	{
+		const int input = scan_code && held_keys.contains(scan_code)
+			? held_keys.take(scan_code) : KeyboardMouseInput::InputFromKeyEvent(event);
+		changed = keyboard_mouse.Release(input);
 	}
 
+	if(changed)
+		SendFeedbackState();
+}
+
+void StreamSession::HandleMouseMotion(float dx, float dy)
+{
+	// Sent by the timer, mice can report far more often than the console wants to hear about it
+	if(mouse_captured)
+		keyboard_mouse.AddMouseMotion(dx, dy);
+}
+
+void StreamSession::SetMouseCaptured(bool captured)
+{
+	if(captured == mouse_captured)
+		return;
+	mouse_captured = captured;
+	ReleaseKeyboardMouse();
+	UpdateKeyboardMouseTimer();
+}
+
+void StreamSession::ClearKeyboardMouse()
+{
+	keyboard_mouse.Reset();
+	held_keys.clear();
+	wheel_delta = 0;
+	if(mouse_touch_id >= 0)
+	{
+		chiaki_controller_state_stop_touch(&mouse_touch_state, (uint8_t)mouse_touch_id);
+		mouse_touch_id = -1;
+	}
+	mouse_touch_state.buttons = 0;
+}
+
+void StreamSession::ReleaseKeyboardMouse()
+{
+	ClearKeyboardMouse();
 	SendFeedbackState();
+}
+
+void StreamSession::ApplyKeyboardMouseSettings(const Settings *settings)
+{
+	keyboard_mouse.SetMouseConfig(settings->GetMouseLookConfig());
+	keyboard_mouse.SetAimConfig(settings->GetMouseLookAimConfig());
+	keyboard_mouse.SetBindings(settings->GetControllerMappingForDecoding());
+}
+
+void StreamSession::UpdateKeyboardMouseTimer()
+{
+	const bool needed = mouse_captured || keyboard_mouse.HasPendingWheel();
+	if(needed && !keyboard_mouse_timer->isActive())
+	{
+		keyboard_mouse_tick.start();
+		keyboard_mouse_timer->start();
+	}
+	else if(!needed)
+		keyboard_mouse_timer->stop();
+}
+
+void StreamSession::TickKeyboardMouse()
+{
+	const float elapsed_ms = keyboard_mouse_tick.nsecsElapsed() / 1000000.0f;
+	keyboard_mouse_tick.restart();
+	if(keyboard_mouse.Tick(std::clamp(elapsed_ms, 1.0f, 50.0f)))
+		SendFeedbackState();
+	UpdateKeyboardMouseTimer();
 }
 
 void StreamSession::HandleTouchEvent(QTouchEvent *event, qreal width, qreal height)
@@ -1284,7 +1355,9 @@ void StreamSession::DpadSendFeedbackState()
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 	chiaki_controller_state_or(&state, &state, &sdeck_state);
 #endif
-	chiaki_controller_state_or(&state, &state, &keyboard_state);
+	ChiakiControllerState keyboard_mouse_state = keyboard_mouse.GetState();
+	chiaki_controller_state_or(&state, &state, &keyboard_mouse_state);
+	chiaki_controller_state_or(&state, &state, &mouse_touch_state);
 	chiaki_controller_state_or(&state, &state, &touch_state);
 
 	if(input_block)
@@ -1295,7 +1368,7 @@ void StreamSession::DpadSendFeedbackState()
 		else
 		{
 			chiaki_controller_state_set_idle(&state);
-			chiaki_controller_state_set_idle(&keyboard_state);
+			ClearKeyboardMouse();
 		}
 	}
 	if((dpad_touch_shortcut1 || dpad_touch_shortcut2 || dpad_touch_shortcut3 || dpad_touch_shortcut4) && (!dpad_touch_shortcut1 || (state.buttons & dpad_touch_shortcut1)) && (!dpad_touch_shortcut2 || (state.buttons & dpad_touch_shortcut2)) && (!dpad_touch_shortcut3 || (state.buttons & dpad_touch_shortcut3)) && (!dpad_touch_shortcut4 || (state.buttons & dpad_touch_shortcut4)))
@@ -1340,7 +1413,9 @@ void StreamSession::SendFeedbackState()
 #if CHIAKI_GUI_ENABLE_STEAMDECK_NATIVE
 	chiaki_controller_state_or(&state, &state, &sdeck_state);
 #endif
-	chiaki_controller_state_or(&state, &state, &keyboard_state);
+	ChiakiControllerState keyboard_mouse_state = keyboard_mouse.GetState();
+	chiaki_controller_state_or(&state, &state, &keyboard_mouse_state);
+	chiaki_controller_state_or(&state, &state, &mouse_touch_state);
 	chiaki_controller_state_or(&state, &state, &touch_state);
 
 	if(input_block)
@@ -1351,7 +1426,7 @@ void StreamSession::SendFeedbackState()
 		else
 		{
 			chiaki_controller_state_set_idle(&state);
-			chiaki_controller_state_set_idle(&keyboard_state);
+			ClearKeyboardMouse();
 		}
 	}
 	if((dpad_touch_shortcut1 || dpad_touch_shortcut2 || dpad_touch_shortcut3 || dpad_touch_shortcut4) && (!dpad_touch_shortcut1 || (state.buttons & dpad_touch_shortcut1)) && (!dpad_touch_shortcut2 || (state.buttons & dpad_touch_shortcut2)) && (!dpad_touch_shortcut3 || (state.buttons & dpad_touch_shortcut3)) && (!dpad_touch_shortcut4 || (state.buttons & dpad_touch_shortcut4)))

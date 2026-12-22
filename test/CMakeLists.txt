@@ -40,3 +40,13 @@ target_link_libraries(chiaki-unit chiaki-lib munit)
 if(CHIAKI_ENABLE_FFMPEG_DECODER)
 	target_link_libraries(chiaki-unit FFMPEG::avcodec FFMPEG::avutil)
 endif()
+
+if(CHIAKI_ENABLE_GUI)
+	find_package(Qt6 REQUIRED COMPONENTS Core Gui)
+	add_executable(chiaki-keyboardmouse-unit
+			keyboardmouse.cpp
+			${CMAKE_SOURCE_DIR}/gui/src/keyboardmouseinput.cpp)
+	target_include_directories(chiaki-keyboardmouse-unit PRIVATE ${CMAKE_SOURCE_DIR}/gui/include)
+	target_link_libraries(chiaki-keyboardmouse-unit chiaki-lib munit Qt6::Core Qt6::Gui)
+	add_test(NAME keyboardmouse COMMAND chiaki-keyboardmouse-unit)
+endif()

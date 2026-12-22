@@ -123,6 +123,43 @@ I have also mapped gyro controls `As joystick`. Whenever you touch the right joy
 
     Of course, you could leave the right stick mapping on (so that it maps to both gyro and right joystick), if that is truly what you want.
 
+## Keyboard and Mouse
+
+You can play without any controller. By default the keys below are used and the mouse moves the right stick (mouse aim). If you changed your mappings before, open `Settings -> Keys` and choose `Use Keyboard + Mouse Preset` to get them. Every mapping can be changed there by clicking it and then pressing a key, clicking a mouse button or scrolling the wheel.
+
+| Control | Default |
+|---------|--------|
+| `Left Stick` | ++w++ ++a++ ++s++ ++d++, hold ++caps-lock++ to walk slowly |
+| `Right Stick` | Mouse movement, or ++i++ ++j++ ++k++ ++l++ |
+| `R2` / `L2` | Mouse ++left-button++ / ++right-button++ |
+| `L1` / `R1` | ++q++ / ++f++ |
+| `L3` / `R3` | ++shift++ / mouse ++middle-button++ |
+| `Cross` / `Moon` / `Box` / `Pyramid` | ++space++ / ++c++ / ++r++ / ++e++ |
+| `D-Pad` | Arrow keys |
+| `Options` / `Share` / `PS` | ++escape++ / ++b++ / ++home++ |
+| `Touchpad Click` | ++tab++ |
+| `Touchpad Motion` | Hold ++g++ and move the mouse. The ++left-button++ clicks the touchpad at that position |
+
+The mouse is captured while the stream has the focus. ++f9++ releases it, ++f9++ or a click on the video captures it again. It's also released in the stream menu (++ctrl+o++) and when you switch to another window.
+
+If the camera doesn't feel right:
+
+- Set the camera sensitivity in the game to its maximum and turn off aim acceleration and smoothing there, if the game has these options. The game limits how fast the camera can turn, so a very fast mouse movement can't turn it further than a fully tilted stick would.
+- Adjust `Mouse Sensitivity` to your mouse. The slider in the stream menu changes it while you are playing.
+- Holding `L2` (aiming in most games) has its own settings. If only aiming is too fast or too slow, change `Aim Sensitivity`, also available in the stream menu. If slow aiming shakes, raise `Aim Smoothing`. If small movements jump, raise `Aim Response Curve`.
+- Turn off aim assist if the game has it. It's made for controllers and pulls against the mouse.
+- If slow movement does nothing, raise `Deadzone Compensation`. If the camera jumps as soon as you touch the mouse, lower it.
+- If you have to swipe several times to turn around, raise `Mouse Sensitivity` first, then `Fast Swipe Catch-up`. The camera keeps turning at full speed for up to that long after a swipe that was faster than the stick allows. Lower it if the camera overshoots.
+- Lower `Smoothing` for less delay, raise it if the camera stutters.
+
+!!! Note "Shortcuts with Ctrl"
+
+    If you map a button to ++ctrl++, shortcuts like ++ctrl+q++ go to the game while the mouse is captured. Release it with ++f9++ to use them.
+
+!!! Note "Limitations"
+
+    Motion controls (gyro) are not available with a mouse. Mouse capture doesn't work on Wayland, since it doesn't let applications move the cursor.
+
 ## Standard Controller Mappings
 
 You can create your own controller profile by mapping the relevant buttons in Steam or using the [controller mapper](#change-controller-mapping) to map your controller's button to the PlayStation controller buttons. The [special button mappings](#special-button-mappings-you-need-to-assign-these-yourself) (functions not assigned to the controller by default) [set these] and the [standard button mappings](#standard-button-mappings-these-directly-map-and-dont-need-to-be-specifically-set) (controls that directly map and are thus assigned by default) [no need to set these unless you prefer different mappings] are listed in tables below for your convenience.

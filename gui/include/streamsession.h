@@ -34,7 +34,9 @@
 
 #include <QObject>
 #include <QImage>
+#include <QHash>
 #include <QMouseEvent>
+#include <QWheelEvent>
 #include <QMutex>
 #include <QTimer>
 #include <QQueue>
@@ -70,7 +72,6 @@ class SdeckHapticsWorker;
 	struct StreamSessionConnectInfo
 	{
 		Settings *settings;
-		QMap<Qt::Key, int> key_map;
 		Decoder decoder;
 		QString hw_decoder;
 		AVBufferRef *hw_device_ctx;
@@ -219,7 +220,14 @@ class StreamSession : public QObject
 		bool rumble_haptics_connected;
 		bool rumble_haptics_on;
 		float PS_TOUCHPAD_MAX_X, PS_TOUCHPAD_MAX_Y;
-		ChiakiControllerState keyboard_state;
+		KeyboardMouseInput keyboard_mouse;
+		// Input each held key resolved to, by scan code, since the key reported on release can differ
+		QHash<quint32, int> held_keys;
+		QTimer *keyboard_mouse_timer;
+		QElapsedTimer keyboard_mouse_tick;
+		bool mouse_captured;
+		int wheel_delta;
+		ChiakiControllerState mouse_touch_state;
 		ChiakiControllerState touch_state;
 		QMap<int, uint8_t> touch_tracker;
 		int8_t mouse_touch_id;
@@ -293,7 +301,6 @@ class StreamSession : public QObject
 		bool mic_ring_drain_queued = false;
 		bool mic_ring_overflow_logged = false;
 		QAtomicInteger<bool> mic_active = true;
-		QMap<Qt::Key, int> key_map;
 		QElapsedTimer connect_timer;
 
 		void StartAudioOutDrainThread();
@@ -315,6 +322,10 @@ class StreamSession : public QObject
 		void HandleSDeckEvent(SDeckEvent *event);
 #endif
 		void AdjustAdaptiveTriggerPacket(uint8_t *buf, uint8_t type);
+		void ClearKeyboardMouse();
+		void ApplyKeyboardMouseSettings(const Settings *settings);
+		void UpdateKeyboardMouseTimer();
+		void TickKeyboardMouse();
 		void WaitHaptics();
 		void RetryHaptics(quint64 generation);
 
@@ -371,6 +382,13 @@ class StreamSession : public QObject
 		void HandleMouseReleaseEvent(QMouseEvent *event);
 		void HandleMousePressEvent(QMouseEvent *event);
 		void HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal height);
+		void HandleWheelEvent(QWheelEvent *event);
+		/** Relative movement while the window has captured the mouse */
+		void HandleMouseMotion(float dx, float dy);
+		void SetMouseCaptured(bool captured);
+		bool IsKeyboardMouseInputBound(int input) const { return keyboard_mouse.IsBound(input); }
+		/** Releases every key and mouse button, for when their release events won't arrive */
+		void ReleaseKeyboardMouse();
 #if CHIAKI_GUI_ENABLE_SPEEX
 		bool ProcessMicFrame(int16_t *echo_buf);
 #endif

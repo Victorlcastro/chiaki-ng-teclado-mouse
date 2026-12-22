@@ -58,6 +58,7 @@ class QmlMainWindow : public QWindow
     Q_OBJECT
     Q_PROPERTY(bool hasVideo READ hasVideo NOTIFY hasVideoChanged)
     Q_PROPERTY(int droppedFrames READ droppedFrames NOTIFY droppedFramesChanged)
+    Q_PROPERTY(bool mouseCaptured READ mouseCaptured NOTIFY mouseCapturedChanged)
     Q_PROPERTY(bool keepVideo READ keepVideo WRITE setKeepVideo NOTIFY keepVideoChanged)
     Q_PROPERTY(bool loadingTransitionComplete READ loadingTransitionComplete NOTIFY loadingTransitionCompleteChanged)
     Q_PROPERTY(VideoMode videoMode READ videoMode WRITE setVideoMode NOTIFY videoModeChanged)
@@ -146,6 +147,9 @@ public:
     VideoPreset videoPreset() const;
     void setVideoPreset(VideoPreset mode);
 
+    bool mouseCaptured() const { return mouse_captured; }
+    /** Input for a Qt key that was just pressed, see KeyboardMouseInput::InputFromKeyEvent */
+    Q_INVOKABLE int inputForKey(int key) const { return key == last_key ? last_key_input : key; }
     Q_INVOKABLE void grabInput();
     Q_INVOKABLE void releaseInput();
     Q_INVOKABLE void requestOverlayUpdate();
@@ -173,6 +177,7 @@ signals:
     void hasVideoChanged();
     void droppedFramesChanged();
     void keepVideoChanged();
+    void mouseCapturedChanged();
     void videoModeChanged();
     void zoomFactorChanged();
     void videoPresetChanged();
@@ -266,6 +271,7 @@ private:
     void snapshotPendingFrame();
     bool handleShortcut(QKeyEvent *event);
     bool event(QEvent *event) override;
+    bool nativeEvent(const QByteArray &event_type, void *message, qintptr *result) override;
     QObject *focusObject() const override;
     void updateQueueDepthAverage(int depth);
     void updatePendingFrameAge(double age);
@@ -314,6 +320,17 @@ private:
     bool keep_video = false;
     RenderBackend render_backend = RenderBackend::Vulkan;
     int grab_input = 0;
+    bool mouse_captured = false;
+    // The user can release the mouse, and losing focus does too. Clicking the video takes it back
+    bool mouse_capture_wanted = true;
+    int last_key = 0;
+    int last_key_input = 0;
+#ifdef Q_OS_WIN
+    bool raw_mouse_absolute_valid = false;
+    QPoint raw_mouse_absolute;
+#endif
+    void updateMouseCapture();
+    void confineCursor();
     int dropped_frames = 0;
     bool is_window_adjustable = false;
     bool is_stream_window_adjustable = false;

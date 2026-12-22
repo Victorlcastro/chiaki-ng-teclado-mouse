@@ -809,6 +809,127 @@ void QmlSettings::setMouseTouchEnabled(bool enabled)
     emit mouseTouchEnabledChanged();
 }
 
+bool QmlSettings::mouseLookEnabled() const
+{
+    return settings->GetMouseLookEnabled();
+}
+
+void QmlSettings::setMouseLookEnabled(bool value)
+{
+    settings->SetMouseLookEnabled(value);
+    emit mouseLookEnabledChanged();
+}
+
+float QmlSettings::mouseLookSensitivity() const
+{
+    return settings->GetMouseLookSensitivity();
+}
+
+void QmlSettings::setMouseLookSensitivity(float value)
+{
+    settings->SetMouseLookSensitivity(value);
+    emit mouseLookSensitivityChanged();
+}
+
+float QmlSettings::mouseLookVerticalRatio() const
+{
+    return settings->GetMouseLookVerticalRatio();
+}
+
+void QmlSettings::setMouseLookVerticalRatio(float value)
+{
+    settings->SetMouseLookVerticalRatio(value);
+    emit mouseLookVerticalRatioChanged();
+}
+
+bool QmlSettings::mouseLookInvertY() const
+{
+    return settings->GetMouseLookInvertY();
+}
+
+void QmlSettings::setMouseLookInvertY(bool value)
+{
+    settings->SetMouseLookInvertY(value);
+    emit mouseLookInvertYChanged();
+}
+
+int QmlSettings::mouseLookAntiDeadzone() const
+{
+    return settings->GetMouseLookAntiDeadzone();
+}
+
+void QmlSettings::setMouseLookAntiDeadzone(int value)
+{
+    settings->SetMouseLookAntiDeadzone(value);
+    emit mouseLookAntiDeadzoneChanged();
+}
+
+float QmlSettings::mouseLookExponent() const
+{
+    return settings->GetMouseLookExponent();
+}
+
+void QmlSettings::setMouseLookExponent(float value)
+{
+    settings->SetMouseLookExponent(value);
+    emit mouseLookExponentChanged();
+}
+
+int QmlSettings::mouseLookSmoothing() const
+{
+    return settings->GetMouseLookSmoothing();
+}
+
+void QmlSettings::setMouseLookSmoothing(int value)
+{
+    settings->SetMouseLookSmoothing(value);
+    emit mouseLookSmoothingChanged();
+}
+
+int QmlSettings::mouseLookCarry() const
+{
+    return settings->GetMouseLookCarry();
+}
+
+void QmlSettings::setMouseLookCarry(int value)
+{
+    settings->SetMouseLookCarry(value);
+    emit mouseLookCarryChanged();
+}
+
+float QmlSettings::mouseLookAimSensitivity() const
+{
+    return settings->GetMouseLookAimSensitivity();
+}
+
+void QmlSettings::setMouseLookAimSensitivity(float value)
+{
+    settings->SetMouseLookAimSensitivity(value);
+    emit mouseLookAimSensitivityChanged();
+}
+
+float QmlSettings::mouseLookAimExponent() const
+{
+    return settings->GetMouseLookAimExponent();
+}
+
+void QmlSettings::setMouseLookAimExponent(float value)
+{
+    settings->SetMouseLookAimExponent(value);
+    emit mouseLookAimExponentChanged();
+}
+
+int QmlSettings::mouseLookAimSmoothing() const
+{
+    return settings->GetMouseLookAimSmoothing();
+}
+
+void QmlSettings::setMouseLookAimSmoothing(int value)
+{
+    settings->SetMouseLookAimSmoothing(value);
+    emit mouseLookAimSmoothingChanged();
+}
+
 bool QmlSettings::keyboardEnabled() const
 {
     return settings->GetKeyboardEnabled();
@@ -1682,6 +1803,24 @@ void QmlSettings::clearKeyMapping()
     emit controllerMappingChanged();
 }
 
+void QmlSettings::applyKeyboardMousePreset()
+{
+    settings->ApplyKeyboardMousePreset();
+    emit controllerMappingChanged();
+    emit keyboardEnabledChanged();
+    emit mouseLookEnabledChanged();
+}
+
+int QmlSettings::mouseButtonInput(int button) const
+{
+    return KeyboardMouseInput::MouseButton(static_cast<Qt::MouseButton>(button));
+}
+
+int QmlSettings::wheelInput(bool up) const
+{
+    return up ? KeyboardMouseInput::WHEEL_UP : KeyboardMouseInput::WHEEL_DOWN;
+}
+
 QStringList QmlSettings::availableDecoders() const
 {
     static QSet<QString> allowed = {
@@ -1750,12 +1889,14 @@ void QmlSettings::deleteProfile(QString profile)
 QVariantList QmlSettings::controllerMapping() const
 {
     QVariantList out;
-    auto key_map = settings->GetControllerMapping();
+    const auto key_map = settings->GetControllerMapping();
+    const auto inputs = key_map.values();
     for (auto it = key_map.cbegin(); it != key_map.cend(); ++it) {
         QVariantMap m;
         m["buttonName"] = Settings::GetChiakiControllerButtonName(it.key());
         m["buttonValue"] = it.key();
-        m["keyName"] = QKeySequence(it.value()).toString();
+        m["keyName"] = KeyboardMouseInput::InputDisplayName(it.value());
+        m["shared"] = it.value() != KeyboardMouseInput::UNBOUND && inputs.count(it.value()) > 1;
         out.append(m);
     }
     return out;
@@ -1863,10 +2004,9 @@ void QmlSettings::refreshAudioDevices()
 
 QString QmlSettings::changeControllerKey(int button, int key)
 {
-    Qt::Key qt_key = Qt::Key(key);
-    settings->SetControllerButtonMapping(button, qt_key);
+    settings->SetControllerButtonMapping(button, key);
     emit controllerMappingChanged(); // Refresh the list, otherwise it still holds the old mapping and "Reset All Keys" may not update it
-    return QKeySequence(qt_key).toString();
+    return KeyboardMouseInput::InputDisplayName(key);
 }
 
 void QmlSettings::setSettings(Settings *new_settings)
@@ -1947,6 +2087,17 @@ void QmlSettings::refreshAllKeys()
     emit psnAuthTokenExpiryChanged();
     emit psnAccountIdChanged();
     emit mouseTouchEnabledChanged();
+    emit mouseLookEnabledChanged();
+    emit mouseLookSensitivityChanged();
+    emit mouseLookVerticalRatioChanged();
+    emit mouseLookInvertYChanged();
+    emit mouseLookAntiDeadzoneChanged();
+    emit mouseLookExponentChanged();
+    emit mouseLookSmoothingChanged();
+    emit mouseLookCarryChanged();
+    emit mouseLookAimSensitivityChanged();
+    emit mouseLookAimExponentChanged();
+    emit mouseLookAimSmoothingChanged();
     emit keyboardEnabledChanged();
     emit dpadTouchEnabledChanged();
     emit iDROnFECFailureEnabledChanged();

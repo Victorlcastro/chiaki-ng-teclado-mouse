@@ -95,7 +95,7 @@ DialogView {
         case 2: item = consoleSelection; break;
         case 3: item = audioOutDevice; break;
         case 4: item = registerNewButton; break;
-        case 5: item = resetAllKeys; break;
+        case 5: item = keyboardMousePreset; break;
         case 6: item = controllerMappingChange; break;
         case 7: item = firstRemoteFocusableItem(); break;
         case 8: item = profile; break;
@@ -2187,13 +2187,13 @@ DialogView {
                         bottomMargin: 20
                     }
                     clip: true
-                    contentWidth: Math.max(width, keysGrid.width)
-                    contentHeight: keysGrid.height
+                    contentWidth: Math.max(width, keysLayout.width)
+                    contentHeight: keysLayout.height
                     flickableDirection: Flickable.AutoFlickIfNeeded
                     function ensureItemVisible(item) {
                         if (!item)
                             return;
-                        const top = item.mapToItem(keysGrid, 0, 0).y;
+                        const top = item.mapToItem(keysLayout, 0, 0).y;
                         const bottom = top + item.height;
                         if (top < contentY)
                             contentY = top;
@@ -2204,314 +2204,633 @@ DialogView {
                         policy: ScrollBar.AlwaysOn
                         visible: keysFlick.contentHeight > keysFlick.height
                     }
-                    GridLayout {
-                        id: keysGrid
+                    ColumnLayout {
+                        id: keysLayout
                         anchors {
                             top: parent.top
                             horizontalCenter: parent.horizontalCenter
                         }
-                        columns: 3
-                        rowSpacing: 3
-                        columnSpacing: 10
+                        spacing: 20
 
-                        Button {
-                            id: resetAllKeys
-                            text: "Reset All Keys"
-                            Layout.alignment: Qt.AlignRight
-                            property bool firstInFocusChain: true
-                            property bool lastInFocusChain: false
-                            onClicked: Chiaki.settings.clearKeyMapping()
-                            Material.roundedScale: Material.SmallScale
-                            Material.background: visualFocus ? Material.accent : undefined
+                        C.Button {
+                            id: keyboardMousePreset
+                            Layout.alignment: Qt.AlignHCenter
+                            firstInFocusChain: true
+                            text: qsTr("Use Keyboard + Mouse Preset (WASD and mouse aim)")
+                            onClicked: root.showConfirmDialog(qsTr("Keyboard + Mouse Preset"), qsTr("This replaces all of your current key mappings and turns on mouse aim. Continue?"), () => Chiaki.settings.applyKeyboardMousePreset())
                             onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                        }
 
-                            Component.onDestruction: {
-                                if (visualFocus) {
-                                    let item = nextItemInFocusChain();
-                                    if (item)
-                                        item.forceActiveFocus(Qt.TabFocusReason);
+                        GridLayout {
+                            Layout.alignment: Qt.AlignHCenter
+                            columns: 3
+                            rowSpacing: 3
+                            columnSpacing: 20
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Mouse Aim (Right Stick):")
+                            }
+
+                            C.CheckBox {
+                                checked: Chiaki.settings.mouseLookEnabled
+                                onToggled: Chiaki.settings.mouseLookEnabled = checked
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(Checked) F9 releases the mouse while playing")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Mouse Sensitivity:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0.1
+                                to: 10
+                                stepSize: 0.05
+                                value: Chiaki.settings.mouseLookSensitivity
+                                onMoved: Chiaki.settings.mouseLookSensitivity = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value.toFixed(2)
                                 }
                             }
-                            Keys.onPressed: (event) => {
-                                switch (event.key) {
-                                case Qt.Key_Down:
-                                    if (!lastInFocusChain) {
-                                        let item = nextItemInFocusChain();
-                                        if (item) {
-                                            item.forceActiveFocus(Qt.TabFocusReason);
-                                            keysFlick.ensureItemVisible(item);
-                                        }
-                                        for(var i = 0; i < 3; i++)
-                                        {
-                                            let item2 = item.nextItemInFocusChain();
-                                            if (item)
-                                            {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                                item = item2;
-                                            }
-                                        }
-                                        event.accepted = true;
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(1.00)")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Vertical Sensitivity Ratio:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0.2
+                                to: 2
+                                stepSize: 0.05
+                                value: Chiaki.settings.mouseLookVerticalRatio
+                                onMoved: Chiaki.settings.mouseLookVerticalRatio = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
                                     }
-                                    break;
-                                case Qt.Key_Right:
-                                    if (!lastInFocusChain) {
-                                        let item = nextItemInFocusChain();
-                                        if (item) {
-                                            item.forceActiveFocus(Qt.TabFocusReason);
-                                            keysFlick.ensureItemVisible(item);
-                                        }
-                                        event.accepted = true;
-                                    }
-                                    break;
-                                case Qt.Key_Return:
-                                    if (visualFocus) {
-                                        clicked();
-                                    }
-                                    event.accepted = true;
-                                    break;
+                                    text: parent.value.toFixed(2)
                                 }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(1.00)")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Invert Vertical Axis:")
+                            }
+
+                            C.CheckBox {
+                                checked: Chiaki.settings.mouseLookInvertY
+                                onToggled: Chiaki.settings.mouseLookInvertY = checked
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(Unchecked)")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Deadzone Compensation:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0
+                                to: 50
+                                stepSize: 1
+                                value: Chiaki.settings.mouseLookAntiDeadzone
+                                onMoved: Chiaki.settings.mouseLookAntiDeadzone = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value + "%"
+                                }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(15%) Raise if slow movement is ignored, lower if it jumps")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Response Curve:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0.3
+                                to: 2
+                                stepSize: 0.05
+                                value: Chiaki.settings.mouseLookExponent
+                                onMoved: Chiaki.settings.mouseLookExponent = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value.toFixed(2)
+                                }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(0.60) Lower makes slow movement faster")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Smoothing:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0
+                                to: 100
+                                stepSize: 4
+                                value: Chiaki.settings.mouseLookSmoothing
+                                onMoved: Chiaki.settings.mouseLookSmoothing = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value + " ms"
+                                }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(16 ms)")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Fast Swipe Catch-up:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0
+                                to: 500
+                                stepSize: 10
+                                value: Chiaki.settings.mouseLookCarry
+                                onMoved: Chiaki.settings.mouseLookCarry = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value + " ms"
+                                }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(150 ms) Raise if fast swipes turn too little, lower if it overshoots")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Aim Sensitivity (L2 held):")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0.1
+                                to: 5
+                                stepSize: 0.05
+                                value: Chiaki.settings.mouseLookAimSensitivity
+                                onMoved: Chiaki.settings.mouseLookAimSensitivity = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value.toFixed(2)
+                                }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(1.00) Relative to Mouse Sensitivity")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Aim Response Curve:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0.3
+                                to: 2
+                                stepSize: 0.05
+                                value: Chiaki.settings.mouseLookAimExponent
+                                onMoved: Chiaki.settings.mouseLookAimExponent = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value.toFixed(2)
+                                }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(0.70) Raise if small movements jump, lower if they do too little")
+                            }
+
+                            Label {
+                                Layout.alignment: Qt.AlignRight
+                                text: qsTr("Aim Smoothing:")
+                            }
+
+                            C.Slider {
+                                Layout.preferredWidth: 250
+                                from: 0
+                                to: 100
+                                stepSize: 4
+                                value: Chiaki.settings.mouseLookAimSmoothing
+                                onMoved: Chiaki.settings.mouseLookAimSmoothing = value
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Label {
+                                    anchors {
+                                        left: parent.right
+                                        verticalCenter: parent.verticalCenter
+                                        leftMargin: 10
+                                    }
+                                    text: parent.value + " ms"
+                                }
+                            }
+
+                            Label {
+                                Layout.leftMargin: 70
+                                text: qsTr("(32 ms) Raise if slow aiming shakes, lower for less delay")
                             }
                         }
 
-                        CheckBox {
-                            text: qsTr("Keyboard as controller")
-                            checked: {
-                                Chiaki.settings.keyboardEnabled
-                            }
-                            onToggled: Chiaki.settings.keyboardEnabled = checked
-                            Layout.alignment: Qt.AlignRight
-                            property bool firstInFocusChain: false
-                            property bool lastInFocusChain: false
-                            Material.roundedScale: Material.SmallScale
-                            Material.background: visualFocus ? Material.accent : undefined
-                            onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                        GridLayout {
+                            id: keysGrid
+                            Layout.alignment: Qt.AlignHCenter
+                            columns: 3
+                            rowSpacing: 3
+                            columnSpacing: 10
 
-                            Component.onDestruction: {
-                                if (visualFocus) {
-                                    let item = nextItemInFocusChain();
-                                    if (item)
-                                        item.forceActiveFocus(Qt.TabFocusReason);
+                            Button {
+                                id: resetAllKeys
+                                text: "Reset All Keys"
+                                Layout.alignment: Qt.AlignRight
+                                property bool firstInFocusChain: false
+                                property bool lastInFocusChain: false
+                                KeyNavigation.up: keyboardMousePreset
+                                onClicked: Chiaki.settings.clearKeyMapping()
+                                Material.roundedScale: Material.SmallScale
+                                Material.background: visualFocus ? Material.accent : undefined
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Component.onDestruction: {
+                                    if (visualFocus) {
+                                        let item = nextItemInFocusChain();
+                                        if (item)
+                                            item.forceActiveFocus(Qt.TabFocusReason);
+                                    }
                                 }
-                            }
-                            Keys.onPressed: (event) => {
-                                switch (event.key) {
-                                    case Qt.Key_Left:
-                                        if (!firstInFocusChain) {
-                                            let item = nextItemInFocusChain(false);
+                                Keys.onPressed: (event) => {
+                                    switch (event.key) {
+                                    case Qt.Key_Down:
+                                        if (!lastInFocusChain) {
+                                            let item = nextItemInFocusChain();
                                             if (item) {
                                                 item.forceActiveFocus(Qt.TabFocusReason);
                                                 keysFlick.ensureItemVisible(item);
+                                            }
+                                            for(var i = 0; i < 3; i++)
+                                            {
+                                                let item2 = item.nextItemInFocusChain();
+                                                if (item)
+                                                {
+                                                    item.forceActiveFocus(Qt.TabFocusReason);
+                                                    keysFlick.ensureItemVisible(item);
+                                                    item = item2;
+                                                }
                                             }
                                             event.accepted = true;
                                         }
                                         break;
                                     case Qt.Key_Right:
-                                        if  (!lastInFocusChain) {
-                                            let item = nextItemInFocusChain();
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Down:
                                         if (!lastInFocusChain) {
                                             let item = nextItemInFocusChain();
                                             if (item) {
                                                 item.forceActiveFocus(Qt.TabFocusReason);
                                                 keysFlick.ensureItemVisible(item);
                                             }
-                                            for(var i = 0; i < 3; i++)
-                                            {
-                                                let item2 = item.nextItemInFocusChain();
-                                                if (item)
-                                                {
-                                                    item.forceActiveFocus(Qt.TabFocusReason);
-                                                    keysFlick.ensureItemVisible(item);
-                                                    item = item2;
-                                                }
-                                            }
                                             event.accepted = true;
                                         }
                                         break;
                                     case Qt.Key_Return:
                                         if (visualFocus) {
-                                            toggle();
-                                            toggled();
+                                            clicked();
                                         }
                                         event.accepted = true;
                                         break;
+                                    }
                                 }
                             }
-                        }
-                        CheckBox {
-                            text: qsTr("Enable Mouse Touchpad")
-                            checked: {
-                                Chiaki.settings.mouseTouchEnabled
-                            }
-                            onToggled: Chiaki.settings.mouseTouchEnabled = checked
-                            Layout.alignment: Qt.AlignRight
-                            property bool firstInFocusChain: false
-                            property bool lastInFocusChain: false
-                            Material.roundedScale: Material.SmallScale
-                            Material.background: visualFocus ? Material.accent : undefined
-                            onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
 
-                            Component.onDestruction: {
-                                if (visualFocus) {
-                                    let item = nextItemInFocusChain();
-                                    if (item)
-                                        item.forceActiveFocus(Qt.TabFocusReason);
+                            CheckBox {
+                                text: qsTr("Keyboard as controller")
+                                checked: {
+                                    Chiaki.settings.keyboardEnabled
                                 }
-                            }
-                            Keys.onPressed: (event) => {
-                                switch (event.key) {
-                                    case Qt.Key_Left:
-                                        if (!firstInFocusChain) {
-                                            let item = nextItemInFocusChain(false);
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Down:
-                                        if (!lastInFocusChain) {
-                                            let item = nextItemInFocusChain();
-                                            if (item) {
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                                keysFlick.ensureItemVisible(item);
-                                            }
-                                            for(var i = 0; i < 3; i++)
-                                            {
-                                                let item2 = item.nextItemInFocusChain();
-                                                if (item)
-                                                {
+                                onToggled: Chiaki.settings.keyboardEnabled = checked
+                                Layout.alignment: Qt.AlignRight
+                                property bool firstInFocusChain: false
+                                property bool lastInFocusChain: false
+                                Material.roundedScale: Material.SmallScale
+                                Material.background: visualFocus ? Material.accent : undefined
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+
+                                Component.onDestruction: {
+                                    if (visualFocus) {
+                                        let item = nextItemInFocusChain();
+                                        if (item)
+                                            item.forceActiveFocus(Qt.TabFocusReason);
+                                    }
+                                }
+                                Keys.onPressed: (event) => {
+                                    switch (event.key) {
+                                        case Qt.Key_Left:
+                                            if (!firstInFocusChain) {
+                                                let item = nextItemInFocusChain(false);
+                                                if (item) {
                                                     item.forceActiveFocus(Qt.TabFocusReason);
                                                     keysFlick.ensureItemVisible(item);
-                                                    item = item2;
                                                 }
+                                                event.accepted = true;
+                                            }
+                                            break;
+                                        case Qt.Key_Right:
+                                            if  (!lastInFocusChain) {
+                                                let item = nextItemInFocusChain();
+                                                if (item) {
+                                                    item.forceActiveFocus(Qt.TabFocusReason);
+                                                    keysFlick.ensureItemVisible(item);
+                                                }
+                                                event.accepted = true;
+                                            }
+                                            break;
+                                        case Qt.Key_Down:
+                                            if (!lastInFocusChain) {
+                                                let item = nextItemInFocusChain();
+                                                if (item) {
+                                                    item.forceActiveFocus(Qt.TabFocusReason);
+                                                    keysFlick.ensureItemVisible(item);
+                                                }
+                                                for(var i = 0; i < 3; i++)
+                                                {
+                                                    let item2 = item.nextItemInFocusChain();
+                                                    if (item)
+                                                    {
+                                                        item.forceActiveFocus(Qt.TabFocusReason);
+                                                        keysFlick.ensureItemVisible(item);
+                                                        item = item2;
+                                                    }
+                                                }
+                                                event.accepted = true;
+                                            }
+                                            break;
+                                        case Qt.Key_Return:
+                                            if (visualFocus) {
+                                                toggle();
+                                                toggled();
                                             }
                                             event.accepted = true;
-                                        }
-                                        break;
-                                    case Qt.Key_Return:
-                                        if (visualFocus) {
-                                            toggle();
-                                            toggled();
-                                        }
-                                        event.accepted = true;
-                                        break;
+                                            break;
+                                    }
                                 }
                             }
-                        }
-                        Repeater {
-                            id: chiakiKeys
-                            model: Chiaki.settings.controllerMapping
-
-                            RowLayout {
-                                spacing: 20
-
-                                Label {
-                                    Layout.preferredWidth: 200
-                                    horizontalAlignment: Text.AlignRight
-                                    text: modelData.buttonName
+                            CheckBox {
+                                text: qsTr("Enable Mouse Touchpad")
+                                checked: {
+                                    Chiaki.settings.mouseTouchEnabled
                                 }
+                                onToggled: Chiaki.settings.mouseTouchEnabled = checked
+                                Layout.alignment: Qt.AlignRight
+                                property bool firstInFocusChain: false
+                                property bool lastInFocusChain: false
+                                Material.roundedScale: Material.SmallScale
+                                Material.background: visualFocus ? Material.accent : undefined
+                                onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
 
-                                Button {
-                                    property bool firstInFocusChain: false
-                                    property bool lastInFocusChain: index == (chiakiKeys.count - 1)
-                                    Layout.preferredWidth: 170
-                                    Layout.preferredHeight: 52
-                                    text: modelData.keyName
-                                    Material.roundedScale: Material.SmallScale
-                                    Material.background: visualFocus ? Material.accent : undefined
-                                    onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
-                                    Component.onDestruction: {
-                                        if (visualFocus) {
-                                            let item = nextItemInFocusChain();
-                                            if (item)
-                                                item.forceActiveFocus(Qt.TabFocusReason);
-                                        }
+                                Component.onDestruction: {
+                                    if (visualFocus) {
+                                        let item = nextItemInFocusChain();
+                                        if (item)
+                                            item.forceActiveFocus(Qt.TabFocusReason);
                                     }
-                                    onClicked: {
-                                        keyDialog.show({
-                                            value: modelData.buttonValue,
-                                            mappingIndex: index,
-                                            callback: (name) => text = name,
-                                        });
-                                    }
-                                    Keys.onPressed: (event) => {
-                                        switch (event.key) {
-                                            case Qt.Key_Left:
-                                                if (!firstInFocusChain && ((index % 3) != 0)) {
-                                                    let item = nextItemInFocusChain(false);
-                                                    if (item) {
-                                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                                        keysFlick.ensureItemVisible(item);
-                                                    }
-                                                    event.accepted = true;
+                                }
+                                Keys.onPressed: (event) => {
+                                    switch (event.key) {
+                                        case Qt.Key_Left:
+                                            if (!firstInFocusChain) {
+                                                let item = nextItemInFocusChain(false);
+                                                if (item) {
+                                                    item.forceActiveFocus(Qt.TabFocusReason);
+                                                    keysFlick.ensureItemVisible(item);
                                                 }
-                                                break;
-                                            case Qt.Key_Right:
-                                                if  (!lastInFocusChain && (index % 3) != 2) {
-                                                    let item = nextItemInFocusChain();
-                                                    if (item) {
-                                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                                        keysFlick.ensureItemVisible(item);
-                                                    }
-                                                    event.accepted = true;
+                                                event.accepted = true;
+                                            }
+                                            break;
+                                        case Qt.Key_Down:
+                                            if (!lastInFocusChain) {
+                                                let item = nextItemInFocusChain();
+                                                if (item) {
+                                                    item.forceActiveFocus(Qt.TabFocusReason);
+                                                    keysFlick.ensureItemVisible(item);
                                                 }
-                                                break;
-                                            case Qt.Key_Up:
-                                                if (!firstInFocusChain)
+                                                for(var i = 0; i < 3; i++)
                                                 {
-                                                    let item = nextItemInFocusChain(false);
-                                                    if (item) {
+                                                    let item2 = item.nextItemInFocusChain();
+                                                    if (item)
+                                                    {
                                                         item.forceActiveFocus(Qt.TabFocusReason);
                                                         keysFlick.ensureItemVisible(item);
+                                                        item = item2;
                                                     }
-                                                    for(var i = 0; i < 3; i++)
-                                                    {
-                                                        let item2 = item.nextItemInFocusChain(false);
-                                                        if (item)
-                                                        {
+                                                }
+                                                event.accepted = true;
+                                            }
+                                            break;
+                                        case Qt.Key_Return:
+                                            if (visualFocus) {
+                                                toggle();
+                                                toggled();
+                                            }
+                                            event.accepted = true;
+                                            break;
+                                    }
+                                }
+                            }
+                            Repeater {
+                                id: chiakiKeys
+                                model: Chiaki.settings.controllerMapping
+
+                                RowLayout {
+                                    spacing: 20
+
+                                    Label {
+                                        Layout.preferredWidth: 200
+                                        horizontalAlignment: Text.AlignRight
+                                        text: modelData.buttonName
+                                    }
+
+                                    Button {
+                                        property bool firstInFocusChain: false
+                                        property bool lastInFocusChain: index == (chiakiKeys.count - 1)
+                                        Layout.preferredWidth: 170
+                                        Layout.preferredHeight: 52
+                                        leftPadding: 8
+                                        rightPadding: 8
+                                        text: modelData.keyName
+                                        // Same key on several buttons, it presses all of them
+                                        Material.foreground: modelData.shared ? Material.Orange : undefined
+                                        Material.roundedScale: Material.SmallScale
+                                        Material.background: visualFocus ? Material.accent : undefined
+                                        onActiveFocusChanged: if (activeFocus) keysFlick.ensureItemVisible(this)
+                                        Component.onDestruction: {
+                                            if (visualFocus) {
+                                                let item = nextItemInFocusChain();
+                                                if (item)
+                                                    item.forceActiveFocus(Qt.TabFocusReason);
+                                            }
+                                        }
+                                        onClicked: {
+                                            keyDialog.show({
+                                                value: modelData.buttonValue,
+                                                mappingIndex: index,
+                                            });
+                                        }
+                                        Keys.onPressed: (event) => {
+                                            switch (event.key) {
+                                                case Qt.Key_Left:
+                                                    if (!firstInFocusChain && ((index % 3) != 0)) {
+                                                        let item = nextItemInFocusChain(false);
+                                                        if (item) {
                                                             item.forceActiveFocus(Qt.TabFocusReason);
                                                             keysFlick.ensureItemVisible(item);
-                                                            item = item2;
                                                         }
+                                                        event.accepted = true;
                                                     }
-                                                    event.accepted = true;
-                                                }
-                                                break;
-                                            case Qt.Key_Down:
-                                                if (!lastInFocusChain && index < (chiakiKeys.count - 3)) {
-                                                    let item = nextItemInFocusChain();
-                                                    if (item) {
-                                                        item.forceActiveFocus(Qt.TabFocusReason);
-                                                        keysFlick.ensureItemVisible(item);
-                                                    }
-                                                    for(var i = 0; i < 3; i++)
-                                                    {
-                                                        let item2 = item.nextItemInFocusChain();
-                                                        if (item)
-                                                        {
+                                                    break;
+                                                case Qt.Key_Right:
+                                                    if  (!lastInFocusChain && (index % 3) != 2) {
+                                                        let item = nextItemInFocusChain();
+                                                        if (item) {
                                                             item.forceActiveFocus(Qt.TabFocusReason);
                                                             keysFlick.ensureItemVisible(item);
-                                                            item = item2;
                                                         }
+                                                        event.accepted = true;
                                                     }
-                                                    event.accepted = true;
-                                                }
-                                                break;
-                                            case Qt.Key_Return:
-                                                if (visualFocus) {
-                                                    clicked();
-                                                }
-                                                break;
+                                                    break;
+                                                case Qt.Key_Up:
+                                                    if (!firstInFocusChain)
+                                                    {
+                                                        let item = nextItemInFocusChain(false);
+                                                        if (item) {
+                                                            item.forceActiveFocus(Qt.TabFocusReason);
+                                                            keysFlick.ensureItemVisible(item);
+                                                        }
+                                                        for(var i = 0; i < 3; i++)
+                                                        {
+                                                            let item2 = item.nextItemInFocusChain(false);
+                                                            if (item)
+                                                            {
+                                                                item.forceActiveFocus(Qt.TabFocusReason);
+                                                                keysFlick.ensureItemVisible(item);
+                                                                item = item2;
+                                                            }
+                                                        }
+                                                        event.accepted = true;
+                                                    }
+                                                    break;
+                                                case Qt.Key_Down:
+                                                    if (!lastInFocusChain && index < (chiakiKeys.count - 3)) {
+                                                        let item = nextItemInFocusChain();
+                                                        if (item) {
+                                                            item.forceActiveFocus(Qt.TabFocusReason);
+                                                            keysFlick.ensureItemVisible(item);
+                                                        }
+                                                        for(var i = 0; i < 3; i++)
+                                                        {
+                                                            let item2 = item.nextItemInFocusChain();
+                                                            if (item)
+                                                            {
+                                                                item.forceActiveFocus(Qt.TabFocusReason);
+                                                                keysFlick.ensureItemVisible(item);
+                                                                item = item2;
+                                                            }
+                                                        }
+                                                        event.accepted = true;
+                                                    }
+                                                    break;
+                                                case Qt.Key_Return:
+                                                    if (visualFocus) {
+                                                        clicked();
+                                                    }
+                                                    break;
+                                            }
                                         }
                                     }
                                 }
@@ -3155,7 +3474,6 @@ DialogView {
             id: keyDialog
             focus: false
             property int buttonValue
-            property var buttonCallback
             property var keysIndex
             parent: Overlay.overlay
             x: Math.round((root.width - width) / 2)
@@ -3180,19 +3498,66 @@ DialogView {
 
             function show(opts) {
                 buttonValue = opts.value;
-                buttonCallback = opts.callback;
                 keysIndex = opts.mappingIndex;
                 open();
             }
 
-            Label {
-                id: keyLabel
-                focus: true
-                text: qsTr("Press any key to configure button or click close")
-                Keys.onReleased: (event) => {
-                    var name = Chiaki.settings.changeControllerKey(keyDialog.buttonValue, event.key);
-                    keyDialog.buttonCallback(name);
-                    keyDialog.close();
+            function apply(input) {
+                Chiaki.settings.changeControllerKey(buttonValue, input);
+                close();
+            }
+
+            ColumnLayout {
+                spacing: 15
+
+                Label {
+                    id: keyLabel
+                    focus: true
+                    property int pressedInput: 0
+                    onActiveFocusChanged: pressedInput = 0
+                    text: qsTr("Press any key to configure button or click close")
+                    // Taking the press also keeps keys like Tab from moving the focus away
+                    Keys.onPressed: (event) => {
+                        if (!event.isAutoRepeat)
+                            pressedInput = Chiaki.window.inputForKey(event.key);
+                        event.accepted = true;
+                    }
+                    Keys.onReleased: (event) => {
+                        event.accepted = true;
+                        if (!event.isAutoRepeat && pressedInput)
+                            keyDialog.apply(pressedInput);
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 100
+                    color: "transparent"
+                    radius: 8
+                    border.color: Material.accent
+
+                    Label {
+                        anchors.centerIn: parent
+                        text: qsTr("Click or scroll here to use the mouse")
+                    }
+
+                    MouseArea {
+                        anchors.fill: parent
+                        acceptedButtons: Qt.AllButtons
+                        onClicked: (mouse) => keyDialog.apply(Chiaki.settings.mouseButtonInput(mouse.button))
+                        onWheel: (wheel) => {
+                            if (wheel.angleDelta.y)
+                                keyDialog.apply(Chiaki.settings.wheelInput(wheel.angleDelta.y > 0));
+                        }
+                    }
+                }
+
+                Button {
+                    Layout.alignment: Qt.AlignHCenter
+                    flat: true
+                    focusPolicy: Qt.NoFocus
+                    text: qsTr("Remove mapping")
+                    onClicked: keyDialog.apply(0)
                 }
             }
         }

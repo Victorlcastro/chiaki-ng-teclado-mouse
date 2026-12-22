@@ -515,7 +515,7 @@ Item {
                 value: Chiaki.settings.audioVolume
                 onMoved: Chiaki.settings.audioVolume = value
                 KeyNavigation.left: closeButton
-                KeyNavigation.right: muteButton
+                KeyNavigation.right: mouseSensitivitySlider.visible ? mouseSensitivitySlider : muteButton
                 Keys.onEscapePressed: menuController.close()
                 Label {
                     anchors {
@@ -526,6 +526,62 @@ Item {
                     text: {
                         ((parent.value / 128.0) * 100).toFixed(0) + qsTr("% Volume")
                     }
+                }
+            }
+
+            ToolSeparator {
+                Layout.leftMargin: -10
+                Layout.rightMargin: 10
+                visible: mouseSensitivitySlider.visible
+            }
+
+            Slider {
+                id: mouseSensitivitySlider
+                Layout.rightMargin: 20
+                orientation: Qt.Vertical
+                from: 0.1
+                to: 10
+                Layout.preferredHeight: 100
+                padding: 10
+                stepSize: 0.05
+                visible: Chiaki.settings.mouseLookEnabled
+                value: Chiaki.settings.mouseLookSensitivity
+                onMoved: Chiaki.settings.mouseLookSensitivity = value
+                KeyNavigation.left: volumeSlider
+                KeyNavigation.right: aimSensitivitySlider
+                Keys.onEscapePressed: menuController.close()
+
+                Label {
+                    anchors {
+                        top: parent.bottom
+                        horizontalCenter: parent.horizontalCenter
+                    }
+                    text: parent.value.toFixed(2) + qsTr(" Mouse")
+                }
+            }
+
+            Slider {
+                id: aimSensitivitySlider
+                Layout.rightMargin: 20
+                orientation: Qt.Vertical
+                from: 0.1
+                to: 5
+                Layout.preferredHeight: 100
+                padding: 10
+                stepSize: 0.05
+                visible: Chiaki.settings.mouseLookEnabled
+                value: Chiaki.settings.mouseLookAimSensitivity
+                onMoved: Chiaki.settings.mouseLookAimSensitivity = value
+                KeyNavigation.left: mouseSensitivitySlider
+                KeyNavigation.right: muteButton
+                Keys.onEscapePressed: menuController.close()
+
+                Label {
+                    anchors {
+                        top: parent.bottom
+                        horizontalCenter: parent.horizontalCenter
+                    }
+                    text: parent.value.toFixed(2) + qsTr(" Aim")
                 }
             }
 
@@ -543,7 +599,7 @@ Item {
                 enabled: Chiaki.session && Chiaki.session.connected
                 checked: Chiaki.session && !Chiaki.session.muted
                 onToggled: Chiaki.session.muted = !Chiaki.session.muted
-                KeyNavigation.left: volumeSlider
+                KeyNavigation.left: aimSensitivitySlider.visible ? aimSensitivitySlider : volumeSlider
                 KeyNavigation.right: zoomButton
                 Keys.onReturnPressed: toggled()
                 Keys.onEscapePressed: menuController.close()
@@ -841,6 +897,40 @@ Item {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    Label {
+        id: mouseCaptureHint
+        anchors {
+            top: parent.top
+            horizontalCenter: parent.horizontalCenter
+            topMargin: 20
+        }
+        padding: 12
+        opacity: mouseCaptureHintTimer.running ? 1.0 : 0.0
+        visible: opacity > 0
+        text: Chiaki.window.mouseCaptured ? qsTr("Mouse captured, press F9 to release it") : qsTr("Mouse released, click the video or press F9 to capture it")
+        background: Rectangle {
+            radius: 8
+            color: "#c0202020"
+        }
+
+        Timer {
+            id: mouseCaptureHintTimer
+            interval: 3000
+            onRunningChanged: Chiaki.window.requestOverlayUpdate()
+        }
+
+        Connections {
+            target: Chiaki.window
+            function onMouseCapturedChanged() {
+                // Released by a menu or by the end of the session, nothing to tell
+                if (Chiaki.window.mouseCaptured || (Chiaki.session && !menuController.open && !sessionStopDialogActive && !sessionPinDialogActive))
+                    mouseCaptureHintTimer.restart();
+                else
+                    mouseCaptureHintTimer.stop();
             }
         }
     }

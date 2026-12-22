@@ -3,6 +3,8 @@
 #ifndef CHIAKI_SETTINGS_H
 #define CHIAKI_SETTINGS_H
 
+#include <keyboardmouseinput.h>
+
 #include <chiaki/session.h>
 
 #include "host.h"
@@ -11,24 +13,6 @@
 #include <QList>
 #include <QMap>
 #include <QRect>
-
-enum class ControllerButtonExt
-{
-	// must not overlap with ChiakiControllerButton and ChiakiControllerAnalogButton
-	ANALOG_STICK_LEFT_X_UP = (1 << 18),
-	ANALOG_STICK_LEFT_X_DOWN = (1 << 19),
-	ANALOG_STICK_LEFT_Y_UP = (1 << 20),
-	ANALOG_STICK_LEFT_Y_DOWN = (1 << 21),
-	ANALOG_STICK_RIGHT_X_UP = (1 << 22),
-	ANALOG_STICK_RIGHT_X_DOWN = (1 << 23),
-	ANALOG_STICK_RIGHT_Y_UP = (1 << 24),
-	ANALOG_STICK_RIGHT_Y_DOWN = (1 << 25),
-	ANALOG_STICK_LEFT_X = (1 << 26),
-	ANALOG_STICK_LEFT_Y = (1 << 27),
-	ANALOG_STICK_RIGHT_X = (1 << 28),
-	ANALOG_STICK_RIGHT_Y = (1 << 29),
-	MISC1 = (1 << 30),
-};
 
 enum class RumbleHapticsIntensity
 {
@@ -443,6 +427,43 @@ class Settings : public QObject
 		bool GetMouseTouchEnabled() const;
 		void SetMouseTouchEnabled(bool enabled);
 
+		bool GetMouseLookEnabled() const;
+		void SetMouseLookEnabled(bool enabled);
+
+		float GetMouseLookSensitivity() const;
+		void SetMouseLookSensitivity(float sensitivity);
+
+		float GetMouseLookVerticalRatio() const;
+		void SetMouseLookVerticalRatio(float ratio);
+
+		bool GetMouseLookInvertY() const;
+		void SetMouseLookInvertY(bool invert);
+
+		int GetMouseLookAntiDeadzone() const;
+		void SetMouseLookAntiDeadzone(int percent);
+
+		float GetMouseLookExponent() const;
+		void SetMouseLookExponent(float exponent);
+
+		int GetMouseLookSmoothing() const;
+		void SetMouseLookSmoothing(int ms);
+
+		int GetMouseLookCarry() const;
+		void SetMouseLookCarry(int ms);
+
+		/** Relative to the normal sensitivity, while L2 is held */
+		float GetMouseLookAimSensitivity() const;
+		void SetMouseLookAimSensitivity(float sensitivity);
+
+		float GetMouseLookAimExponent() const;
+		void SetMouseLookAimExponent(float exponent);
+
+		int GetMouseLookAimSmoothing() const;
+		void SetMouseLookAimSmoothing(int ms);
+
+		KeyboardMouseInput::MouseConfig GetMouseLookConfig() const;
+		KeyboardMouseInput::MouseConfig GetMouseLookAimConfig() const;
+
 		bool GetDpadTouchEnabled() const;
 		void SetDpadTouchEnabled(bool enabled);
 
@@ -732,15 +753,20 @@ class Settings : public QObject
 		void RemoveControllerMapping(const QString &vidpid);
 
 		static QString GetChiakiControllerButtonName(int);
-		void SetControllerButtonMapping(int, Qt::Key);
-		QMap<int, Qt::Key> GetControllerMapping();
-		QMap<Qt::Key, int> GetControllerMappingForDecoding();
+		void SetControllerButtonMapping(int chiaki_button, int input);
+		/** Controller button or action => KeyboardMouseInput input */
+		QMap<int, int> GetControllerMapping() const;
+		/** The other way around, an input can be mapped to several buttons */
+		QMultiMap<int, int> GetControllerMappingForDecoding() const;
+		/** Back to the default mapping (WASD and mouse buttons) with keyboard and mouse aim turned on */
+		void ApplyKeyboardMousePreset();
 
 	signals:
 		void RegisteredHostsUpdated();
 		void HiddenHostsUpdated();
 		void ManualHostsUpdated();
 		void ControllerMappingsUpdated();
+		void KeyboardMouseSettingsUpdated();
 		void CurrentProfileChanged();
 		void ProfilesUpdated();
 		void PlaceboSettingsUpdated();

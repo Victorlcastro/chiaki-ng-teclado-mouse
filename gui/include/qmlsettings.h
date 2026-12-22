@@ -81,6 +81,17 @@ class QmlSettings : public QObject
     Q_PROPERTY(QString psnAuthTokenExpiry READ psnAuthTokenExpiry WRITE setPsnAuthTokenExpiry NOTIFY psnAuthTokenExpiryChanged)
     Q_PROPERTY(QString psnAccountId READ psnAccountId WRITE setPsnAccountId NOTIFY psnAccountIdChanged)
     Q_PROPERTY(bool mouseTouchEnabled READ mouseTouchEnabled WRITE setMouseTouchEnabled NOTIFY mouseTouchEnabledChanged)
+    Q_PROPERTY(bool mouseLookEnabled READ mouseLookEnabled WRITE setMouseLookEnabled NOTIFY mouseLookEnabledChanged)
+    Q_PROPERTY(float mouseLookSensitivity READ mouseLookSensitivity WRITE setMouseLookSensitivity NOTIFY mouseLookSensitivityChanged)
+    Q_PROPERTY(float mouseLookVerticalRatio READ mouseLookVerticalRatio WRITE setMouseLookVerticalRatio NOTIFY mouseLookVerticalRatioChanged)
+    Q_PROPERTY(bool mouseLookInvertY READ mouseLookInvertY WRITE setMouseLookInvertY NOTIFY mouseLookInvertYChanged)
+    Q_PROPERTY(int mouseLookAntiDeadzone READ mouseLookAntiDeadzone WRITE setMouseLookAntiDeadzone NOTIFY mouseLookAntiDeadzoneChanged)
+    Q_PROPERTY(float mouseLookExponent READ mouseLookExponent WRITE setMouseLookExponent NOTIFY mouseLookExponentChanged)
+    Q_PROPERTY(int mouseLookSmoothing READ mouseLookSmoothing WRITE setMouseLookSmoothing NOTIFY mouseLookSmoothingChanged)
+    Q_PROPERTY(int mouseLookCarry READ mouseLookCarry WRITE setMouseLookCarry NOTIFY mouseLookCarryChanged)
+    Q_PROPERTY(float mouseLookAimSensitivity READ mouseLookAimSensitivity WRITE setMouseLookAimSensitivity NOTIFY mouseLookAimSensitivityChanged)
+    Q_PROPERTY(float mouseLookAimExponent READ mouseLookAimExponent WRITE setMouseLookAimExponent NOTIFY mouseLookAimExponentChanged)
+    Q_PROPERTY(int mouseLookAimSmoothing READ mouseLookAimSmoothing WRITE setMouseLookAimSmoothing NOTIFY mouseLookAimSmoothingChanged)
     Q_PROPERTY(bool keyboardEnabled READ keyboardEnabled WRITE setKeyboardEnabled NOTIFY keyboardEnabledChanged)
     Q_PROPERTY(bool dpadTouchEnabled READ dpadTouchEnabled WRITE setDpadTouchEnabled NOTIFY dpadTouchEnabledChanged)
     Q_PROPERTY(bool iDROnFECFailureEnabled READ iDROnFECFailureEnabled WRITE setIDROnFECFailureEnabled NOTIFY iDROnFECFailureEnabledChanged)
@@ -547,6 +558,39 @@ public:
     bool mouseTouchEnabled() const;
     void setMouseTouchEnabled(bool enabled);
 
+    bool mouseLookEnabled() const;
+    void setMouseLookEnabled(bool value);
+
+    float mouseLookSensitivity() const;
+    void setMouseLookSensitivity(float value);
+
+    float mouseLookVerticalRatio() const;
+    void setMouseLookVerticalRatio(float value);
+
+    bool mouseLookInvertY() const;
+    void setMouseLookInvertY(bool value);
+
+    int mouseLookAntiDeadzone() const;
+    void setMouseLookAntiDeadzone(int value);
+
+    float mouseLookExponent() const;
+    void setMouseLookExponent(float value);
+
+    int mouseLookSmoothing() const;
+    void setMouseLookSmoothing(int value);
+
+    int mouseLookCarry() const;
+    void setMouseLookCarry(int value);
+
+    float mouseLookAimSensitivity() const;
+    void setMouseLookAimSensitivity(float value);
+
+    float mouseLookAimExponent() const;
+    void setMouseLookAimExponent(float value);
+
+    int mouseLookAimSmoothing() const;
+    void setMouseLookAimSmoothing(int value);
+
     bool keyboardEnabled() const;
     void setKeyboardEnabled(bool enabled);
 
@@ -602,6 +646,9 @@ public:
     Q_INVOKABLE void refreshAudioDevices();
     Q_INVOKABLE QString changeControllerKey(int button, int key);
     Q_INVOKABLE void clearKeyMapping();
+    Q_INVOKABLE void applyKeyboardMousePreset();
+    Q_INVOKABLE int mouseButtonInput(int button) const;
+    Q_INVOKABLE int wheelInput(bool up) const;
     Q_INVOKABLE void exportSettings();
     Q_INVOKABLE QString chooseSteamBasePath();
     Q_INVOKABLE void exportPlaceboSettings();
@@ -681,6 +728,17 @@ signals:
     void psnAuthTokenExpiryChanged();
     void psnAccountIdChanged();
     void mouseTouchEnabledChanged();
+    void mouseLookEnabledChanged();
+    void mouseLookSensitivityChanged();
+    void mouseLookVerticalRatioChanged();
+    void mouseLookInvertYChanged();
+    void mouseLookAntiDeadzoneChanged();
+    void mouseLookExponentChanged();
+    void mouseLookSmoothingChanged();
+    void mouseLookCarryChanged();
+    void mouseLookAimSensitivityChanged();
+    void mouseLookAimExponentChanged();
+    void mouseLookAimSmoothingChanged();
     void keyboardEnabledChanged();
     void dpadTouchEnabledChanged();
     void dpadTouchIncrementChanged();

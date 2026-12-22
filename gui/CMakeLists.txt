@@ -28,6 +28,8 @@ set(SOURCE_FILES
 	src/streamsession.cpp
 	include/sessionlog.h
 	src/sessionlog.cpp
+	include/keyboardmouseinput.h
+	src/keyboardmouseinput.cpp
 	include/settings.h
 	src/settings.cpp
 	include/host.h
