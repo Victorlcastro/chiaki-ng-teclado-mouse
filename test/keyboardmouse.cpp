@@ -244,6 +244,41 @@ static MunitResult test_mouse_aim(const MunitParameter[], void *)
 	return MUNIT_OK;
 }
 
+static MunitResult test_driving(const MunitParameter[], void *)
+{
+	static constexpr int DRIVING = static_cast<int>(ControllerButtonExt::DRIVING_MODE);
+	const QMultiMap<int, int> bindings = { { Qt::Key_W, LEFT_UP }, { Qt::Key_S, LEFT_DOWN }, { Qt::Key_D, LEFT_RIGHT }, { Qt::Key_V, DRIVING } };
+	auto input = make_input();
+	input.SetBindings(bindings);
+	// Also applies to a key that is already held
+	input.Press(Qt::Key_W);
+	input.Press(Qt::Key_V);
+	input.Release(Qt::Key_V);
+	munit_assert_true(input.DrivingMode());
+	input.Press(Qt::Key_D);
+	auto state = input.GetState();
+	munit_assert_uint8(state.r2_state, ==, 0xff);
+	munit_assert_uint8(state.l2_state, ==, 0);
+	munit_assert_int(state.left_x, ==, 32767);
+	munit_assert_int(state.left_y, ==, 0);
+	input.Release(Qt::Key_W);
+	input.Press(Qt::Key_S);
+	state = input.GetState();
+	munit_assert_uint8(state.r2_state, ==, 0);
+	munit_assert_uint8(state.l2_state, ==, 0xff);
+	// Opening the menu releases the keys but doesn't leave the car
+	input.Reset();
+	munit_assert_true(input.DrivingMode());
+	munit_assert_uint8(input.GetState().l2_state, ==, 0);
+	input.Press(Qt::Key_V);
+	munit_assert_false(input.DrivingMode());
+	input.Press(Qt::Key_W);
+	state = input.GetState();
+	munit_assert_uint8(state.r2_state, ==, 0);
+	munit_assert_int(state.left_y, ==, -32767);
+	return MUNIT_OK;
+}
+
 static MunitResult test_touchpad(const MunitParameter[], void *)
 {
 	auto input = make_input();
@@ -342,6 +377,7 @@ static MunitTest tests[] = {
 	TEST(mouse_config),
 	TEST(mouse_flick),
 	TEST(mouse_aim),
+	TEST(driving),
 	TEST(touchpad),
 	TEST(wheel),
 	TEST(text),

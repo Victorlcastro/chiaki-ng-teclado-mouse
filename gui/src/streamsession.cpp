@@ -914,7 +914,7 @@ void StreamSession::HandleMousePressEvent(QMouseEvent *event)
 	const int input = KeyboardMouseInput::MouseButton(event->button());
 	if(mouse_captured || keyboard_mouse.IsBound(input))
 	{
-		if(keyboard_mouse.Press(input))
+		if(PressKeyboardMouse(input))
 			SendFeedbackState();
 		return;
 	}
@@ -997,7 +997,7 @@ void StreamSession::HandleKeyboardEvent(QKeyEvent *event)
 		const int input = KeyboardMouseInput::InputFromKeyEvent(event);
 		if(scan_code)
 			held_keys.insert(scan_code, input);
-		changed = keyboard_mouse.Press(input);
+		changed = PressKeyboardMouse(input);
 	}
 	else
 	{
@@ -1024,6 +1024,15 @@ void StreamSession::SetMouseCaptured(bool captured)
 	mouse_captured = captured;
 	ReleaseKeyboardMouse();
 	UpdateKeyboardMouseTimer();
+}
+
+bool StreamSession::PressKeyboardMouse(int input)
+{
+	const bool driving = keyboard_mouse.DrivingMode();
+	const bool changed = keyboard_mouse.Press(input);
+	if(keyboard_mouse.DrivingMode() != driving)
+		emit DrivingModeChanged();
+	return changed;
 }
 
 void StreamSession::ClearKeyboardMouse()

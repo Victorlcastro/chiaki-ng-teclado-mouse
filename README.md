@@ -26,6 +26,9 @@ O programa não é assinado, então o Windows pode mostrar um aviso na primeira 
 | Options / Share / PS | Esc / B / Home |
 | Clique no touchpad | Tab |
 | Deslizar no touchpad | Segurar G e mover o mouse |
+| **Modo direção** (liga e desliga) | V |
+
+Com o **modo direção** ligado, W acelera (R2), S freia (L2) e A/D viram. Aperte V ao entrar no carro e de novo ao sair.
 
 **F9** solta e prende o mouse. **Ctrl+O** abre o menu, com as barras **Mouse** e **Aim** (mira). Tudo pode ser trocado em `Settings -> Keys`.
 

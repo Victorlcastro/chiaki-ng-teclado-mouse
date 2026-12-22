@@ -120,6 +120,9 @@ void KeyboardMouseInput::SetBindings(const QMultiMap<int, int> &input_to_action)
 	Reset();
 	bindings = input_to_action;
 	bindings.remove(UNBOUND);
+	// Without a key there would be no way to leave it
+	if(!bindings.values().contains(static_cast<int>(ControllerButtonExt::DRIVING_MODE)))
+		driving = false;
 }
 
 bool KeyboardMouseInput::ActionHeld(int action) const
@@ -147,6 +150,8 @@ bool KeyboardMouseInput::Press(int input)
 		return false;
 
 	held.insert(input, actions);
+	if(actions.contains(static_cast<int>(ControllerButtonExt::DRIVING_MODE)))
+		driving = !driving;
 	HeldChanged();
 	return true;
 }
@@ -191,7 +196,8 @@ void KeyboardMouseInput::Reset()
 
 void KeyboardMouseInput::HeldChanged()
 {
-	aiming = ActionHeld(CHIAKI_CONTROLLER_ANALOG_BUTTON_L2);
+	// L2 is the brake while driving
+	aiming = !driving && ActionHeld(CHIAKI_CONTROLLER_ANALOG_BUTTON_L2);
 	UpdateTouch();
 }
 
@@ -361,6 +367,14 @@ ChiakiControllerState KeyboardMouseInput::GetState() const
 		}
 		return v;
 	};
+	if(driving)
+	{
+		if(left_yn)
+			state.r2_state = 0xff;
+		if(left_yp)
+			state.l2_state = 0xff;
+		left_yp = left_yn = false;
+	}
 	auto left = direction(left_xp, left_xn, left_yp, left_yn);
 	const float left_scale = STICK_MAX * (slow_walk ? SLOW_WALK_DEFLECTION : 1.0f);
 	state.left_x = static_cast<int16_t>(std::lround(left.first * left_scale));

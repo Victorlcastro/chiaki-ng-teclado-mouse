@@ -911,7 +911,6 @@ Item {
         padding: 12
         opacity: mouseCaptureHintTimer.running ? 1.0 : 0.0
         visible: opacity > 0
-        text: Chiaki.window.mouseCaptured ? qsTr("Mouse captured, press F9 to release it") : qsTr("Mouse released, click the video or press F9 to capture it")
         background: Rectangle {
             radius: 8
             color: "#c0202020"
@@ -927,10 +926,19 @@ Item {
             target: Chiaki.window
             function onMouseCapturedChanged() {
                 // Released by a menu or by the end of the session, nothing to tell
+                mouseCaptureHint.text = Chiaki.window.mouseCaptured ? qsTr("Mouse captured, press F9 to release it") : qsTr("Mouse released, click the video or press F9 to capture it");
                 if (Chiaki.window.mouseCaptured || (Chiaki.session && !menuController.open && !sessionStopDialogActive && !sessionPinDialogActive))
                     mouseCaptureHintTimer.restart();
                 else
                     mouseCaptureHintTimer.stop();
+            }
+        }
+
+        Connections {
+            target: Chiaki.session
+            function onDrivingModeChanged() {
+                mouseCaptureHint.text = Chiaki.session.drivingMode ? qsTr("Driving mode on: forward accelerates (R2), backward brakes (L2)") : qsTr("Driving mode off");
+                mouseCaptureHintTimer.restart();
             }
         }
     }

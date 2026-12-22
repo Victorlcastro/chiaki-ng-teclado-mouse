@@ -157,6 +157,7 @@ class StreamSession : public QObject
 	Q_PROPERTY(bool connected READ GetConnected NOTIFY ConnectedChanged)
 	Q_PROPERTY(double measuredBitrate READ GetMeasuredBitrate NOTIFY MeasuredBitrateChanged)
 	Q_PROPERTY(double averagePacketLoss READ GetAveragePacketLoss NOTIFY AveragePacketLossChanged)
+	Q_PROPERTY(bool drivingMode READ GetDrivingMode NOTIFY DrivingModeChanged)
 	Q_PROPERTY(bool muted READ GetMuted WRITE SetMuted NOTIFY MutedChanged)
 	Q_PROPERTY(bool cantDisplay READ GetCantDisplay NOTIFY CantDisplayChanged)
 	Q_PROPERTY(int framesLost READ GetFramesLost NOTIFY FramesLostChanged)
@@ -322,6 +323,7 @@ class StreamSession : public QObject
 		void HandleSDeckEvent(SDeckEvent *event);
 #endif
 		void AdjustAdaptiveTriggerPacket(uint8_t *buf, uint8_t type);
+		bool PressKeyboardMouse(int input);
 		void ClearKeyboardMouse();
 		void ApplyKeyboardMouseSettings(const Settings *settings);
 		void UpdateKeyboardMouseTimer();
@@ -383,6 +385,7 @@ class StreamSession : public QObject
 		void HandleMousePressEvent(QMouseEvent *event);
 		void HandleMouseMoveEvent(QMouseEvent *event, qreal width, qreal height);
 		void HandleWheelEvent(QWheelEvent *event);
+		bool GetDrivingMode() const { return keyboard_mouse.DrivingMode(); }
 		/** Relative movement while the window has captured the mouse */
 		void HandleMouseMotion(float dx, float dy);
 		void SetMouseCaptured(bool captured);
@@ -415,6 +418,7 @@ class StreamSession : public QObject
 		void AveragePacketLossChanged();
 		void FramesLostChanged();
 		void MutedChanged();
+		void DrivingModeChanged();
 		void CantDisplayChanged(bool cant_display);
 		void FecFailure();
 

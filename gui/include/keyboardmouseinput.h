@@ -33,6 +33,7 @@ enum class ControllerButtonExt
 	// Keyboard/mouse only actions. Unlike the ones above these are plain ids, not usable in a bitmask
 	MOUSE_TO_TOUCHPAD = (1 << 30) | 1,
 	SLOW_WALK = (1 << 30) | 2,
+	DRIVING_MODE = (1 << 30) | 3,
 };
 
 /**
@@ -101,6 +102,12 @@ class KeyboardMouseInput
 		bool Tick(float dt_ms);
 		bool HasPendingWheel() const { return !wheel_taps.isEmpty(); }
 
+		/**
+		 * Toggled by the DRIVING_MODE action. Forward and backward of the left stick become R2 and L2,
+		 * which accelerate and brake in most games. Stays on when everything is released
+		 */
+		bool DrivingMode() const { return driving; }
+
 		ChiakiControllerState GetState() const;
 
 	private:
@@ -114,6 +121,7 @@ class KeyboardMouseInput
 
 		MouseConfig mouse_config, aim_config;
 		bool aiming = false;
+		bool driving = false;
 		float motion_x = 0.0f, motion_y = 0.0f;
 		QList<MotionSample> motion_history;
 		// Movement still owed to the game, in ms of full deflection

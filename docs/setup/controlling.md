@@ -140,6 +140,8 @@ You can play without any controller. By default the keys below are used and the 
 | `Touchpad Click` | ++tab++ |
 | `Touchpad Motion` | Hold ++g++ and move the mouse. The ++left-button++ clicks the touchpad at that position |
 
+Most games accelerate with `R2` and brake with `L2`. Press ++v++ (`Driving Mode`) when you enter a vehicle to do that with ++w++ and ++s++ while ++a++ and ++d++ steer. Press it again when you get out.
+
 The mouse is captured while the stream has the focus. ++f9++ releases it, ++f9++ or a click on the video captures it again. It's also released in the stream menu (++ctrl+o++) and when you switch to another window.
 
 If the camera doesn't feel right:
