@@ -1078,7 +1078,7 @@ void Settings::SetMouseLookCarry(int ms)
 
 float Settings::GetMouseLookAimSensitivity() const
 {
-	return qBound(0.1f, settings.value("settings/mouse_look_aim_sensitivity", 1.0).toFloat(), 5.0f);
+	return qBound(0.1f, settings.value("settings/mouse_look_aim_sensitivity", 2.0).toFloat(), 5.0f);
 }
 void Settings::SetMouseLookAimSensitivity(float sensitivity)
 {
@@ -1088,7 +1088,7 @@ void Settings::SetMouseLookAimSensitivity(float sensitivity)
 
 float Settings::GetMouseLookAimExponent() const
 {
-	return qBound(0.3f, settings.value("settings/mouse_look_aim_exponent", 0.7).toFloat(), 2.0f);
+	return qBound(0.3f, settings.value("settings/mouse_look_aim_exponent", 0.6).toFloat(), 2.0f);
 }
 void Settings::SetMouseLookAimExponent(float exponent)
 {
@@ -1125,8 +1125,8 @@ KeyboardMouseInput::MouseConfig Settings::GetMouseLookAimConfig() const
 	config.sensitivity *= GetMouseLookAimSensitivity();
 	config.exponent = GetMouseLookAimExponent();
 	config.smoothing_ms = GetMouseLookAimSmoothing();
-	// The crosshair has to stop with the hand
-	config.carry_ms = std::min(config.carry_ms, 30.0f);
+	// Long enough for a quick swipe to another target, but the crosshair has to stop soon after the hand
+	config.carry_ms = std::min(config.carry_ms, 80.0f);
 	return config;
 }
 

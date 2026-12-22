@@ -2459,7 +2459,7 @@ DialogView {
 
                             Label {
                                 Layout.leftMargin: 70
-                                text: qsTr("(1.00) Relative to Mouse Sensitivity")
+                                text: qsTr("(2.00) Relative to Mouse Sensitivity, games turn slower while aiming")
                             }
 
                             Label {
@@ -2488,7 +2488,7 @@ DialogView {
 
                             Label {
                                 Layout.leftMargin: 70
-                                text: qsTr("(0.70) Raise if small movements jump, lower if they do too little")
+                                text: qsTr("(0.60) Raise if small movements jump, lower if they do too little")
                             }
 
                             Label {
