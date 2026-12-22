@@ -936,8 +936,12 @@ Item {
 
         Connections {
             target: Chiaki.session
-            function onDrivingModeChanged() {
-                mouseCaptureHint.text = Chiaki.session.drivingMode ? qsTr("Driving mode on: forward accelerates (R2), backward brakes (L2)") : qsTr("Driving mode off");
+            function onVehicleModeChanged() {
+                mouseCaptureHint.text = [
+                    qsTr("On foot"),
+                    qsTr("Driving mode: forward accelerates (R2), backward brakes (L2)"),
+                    qsTr("Flying mode: forward climbs (R2), backward descends (L2), left and right turn (L1/R1), D-pad keys tilt")
+                ][Chiaki.session.vehicleMode];
                 mouseCaptureHintTimer.restart();
             }
         }

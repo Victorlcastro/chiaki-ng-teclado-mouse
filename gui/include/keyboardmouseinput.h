@@ -34,6 +34,7 @@ enum class ControllerButtonExt
 	MOUSE_TO_TOUCHPAD = (1 << 30) | 1,
 	SLOW_WALK = (1 << 30) | 2,
 	DRIVING_MODE = (1 << 30) | 3,
+	FLYING_MODE = (1 << 30) | 4,
 };
 
 /**
@@ -103,10 +104,15 @@ class KeyboardMouseInput
 		bool HasPendingWheel() const { return !wheel_taps.isEmpty(); }
 
 		/**
-		 * Toggled by the DRIVING_MODE action. Forward and backward of the left stick become R2 and L2,
-		 * which accelerate and brake in most games. Stays on when everything is released
+		 * Toggled by the DRIVING_MODE and FLYING_MODE actions, stays on when everything is released.
+		 *
+		 * Both turn forward and backward of the left stick into R2 and L2, which accelerate and brake,
+		 * or climb and descend, in most games. Flying also needs yaw and tilt at the same time, so left
+		 * and right become L1 and R1, the D-pad keys tilt with the left stick, and the right stick keys
+		 * take over the D-pad.
 		 */
-		bool DrivingMode() const { return driving; }
+		enum class VehicleMode { None, Driving, Flying };
+		VehicleMode GetVehicleMode() const { return vehicle_mode; }
 
 		ChiakiControllerState GetState() const;
 
@@ -121,7 +127,7 @@ class KeyboardMouseInput
 
 		MouseConfig mouse_config, aim_config;
 		bool aiming = false;
-		bool driving = false;
+		VehicleMode vehicle_mode = VehicleMode::None;
 		float motion_x = 0.0f, motion_y = 0.0f;
 		QList<MotionSample> motion_history;
 		// Movement still owed to the game, in ms of full deflection
@@ -134,6 +140,7 @@ class KeyboardMouseInput
 		ChiakiControllerState touch_state;
 
 		bool ActionHeld(int action) const;
+		int VehicleAction(int action) const;
 		void ClearMouseMotion();
 		void HeldChanged();
 		void UpdateTouch();

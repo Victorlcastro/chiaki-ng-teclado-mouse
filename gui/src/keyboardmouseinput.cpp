@@ -121,8 +121,10 @@ void KeyboardMouseInput::SetBindings(const QMultiMap<int, int> &input_to_action)
 	bindings = input_to_action;
 	bindings.remove(UNBOUND);
 	// Without a key there would be no way to leave it
-	if(!bindings.values().contains(static_cast<int>(ControllerButtonExt::DRIVING_MODE)))
-		driving = false;
+	const auto actions = bindings.values();
+	if((vehicle_mode == VehicleMode::Driving && !actions.contains(static_cast<int>(ControllerButtonExt::DRIVING_MODE)))
+		|| (vehicle_mode == VehicleMode::Flying && !actions.contains(static_cast<int>(ControllerButtonExt::FLYING_MODE))))
+		vehicle_mode = VehicleMode::None;
 }
 
 bool KeyboardMouseInput::ActionHeld(int action) const
@@ -133,6 +135,33 @@ bool KeyboardMouseInput::ActionHeld(int action) const
 			return true;
 	}
 	return false;
+}
+
+int KeyboardMouseInput::VehicleAction(int action) const
+{
+	if(vehicle_mode == VehicleMode::None)
+		return action;
+	switch(action)
+	{
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_UP): return CHIAKI_CONTROLLER_ANALOG_BUTTON_R2;
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_DOWN): return CHIAKI_CONTROLLER_ANALOG_BUTTON_L2;
+	}
+	if(vehicle_mode == VehicleMode::Driving)
+		return action;
+	switch(action)
+	{
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_UP): return CHIAKI_CONTROLLER_BUTTON_R1;
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_DOWN): return CHIAKI_CONTROLLER_BUTTON_L1;
+		case CHIAKI_CONTROLLER_BUTTON_DPAD_UP: return static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_UP);
+		case CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN: return static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_Y_DOWN);
+		case CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT: return static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_DOWN);
+		case CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT: return static_cast<int>(ControllerButtonExt::ANALOG_STICK_LEFT_X_UP);
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_UP): return CHIAKI_CONTROLLER_BUTTON_DPAD_UP;
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_Y_DOWN): return CHIAKI_CONTROLLER_BUTTON_DPAD_DOWN;
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_DOWN): return CHIAKI_CONTROLLER_BUTTON_DPAD_LEFT;
+		case static_cast<int>(ControllerButtonExt::ANALOG_STICK_RIGHT_X_UP): return CHIAKI_CONTROLLER_BUTTON_DPAD_RIGHT;
+		default: return action;
+	}
 }
 
 bool KeyboardMouseInput::Press(int input)
@@ -150,8 +179,12 @@ bool KeyboardMouseInput::Press(int input)
 		return false;
 
 	held.insert(input, actions);
-	if(actions.contains(static_cast<int>(ControllerButtonExt::DRIVING_MODE)))
-		driving = !driving;
+	auto toggle = [&](ControllerButtonExt action, VehicleMode mode) {
+		if(actions.contains(static_cast<int>(action)))
+			vehicle_mode = vehicle_mode == mode ? VehicleMode::None : mode;
+	};
+	toggle(ControllerButtonExt::DRIVING_MODE, VehicleMode::Driving);
+	toggle(ControllerButtonExt::FLYING_MODE, VehicleMode::Flying);
 	HeldChanged();
 	return true;
 }
@@ -196,8 +229,8 @@ void KeyboardMouseInput::Reset()
 
 void KeyboardMouseInput::HeldChanged()
 {
-	// L2 is the brake while driving
-	aiming = !driving && ActionHeld(CHIAKI_CONTROLLER_ANALOG_BUTTON_L2);
+	// L2 is the brake in a vehicle
+	aiming = vehicle_mode == VehicleMode::None && ActionHeld(CHIAKI_CONTROLLER_ANALOG_BUTTON_L2);
 	UpdateTouch();
 }
 
@@ -333,8 +366,9 @@ ChiakiControllerState KeyboardMouseInput::GetState() const
 
 	for(const auto &actions : held)
 	{
-		for(int action : actions)
+		for(int held_action : actions)
 		{
+			const int action = VehicleAction(held_action);
 			switch(action)
 			{
 				case CHIAKI_CONTROLLER_ANALOG_BUTTON_L2: state.l2_state = 0xff; break;
@@ -367,14 +401,6 @@ ChiakiControllerState KeyboardMouseInput::GetState() const
 		}
 		return v;
 	};
-	if(driving)
-	{
-		if(left_yn)
-			state.r2_state = 0xff;
-		if(left_yp)
-			state.l2_state = 0xff;
-		left_yp = left_yn = false;
-	}
 	auto left = direction(left_xp, left_xn, left_yp, left_yn);
 	const float left_scale = STICK_MAX * (slow_walk ? SLOW_WALK_DEFLECTION : 1.0f);
 	state.left_x = static_cast<int16_t>(std::lround(left.first * left_scale));

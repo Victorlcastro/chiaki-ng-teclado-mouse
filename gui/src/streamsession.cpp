@@ -1028,10 +1028,10 @@ void StreamSession::SetMouseCaptured(bool captured)
 
 bool StreamSession::PressKeyboardMouse(int input)
 {
-	const bool driving = keyboard_mouse.DrivingMode();
+	const auto vehicle_mode = keyboard_mouse.GetVehicleMode();
 	const bool changed = keyboard_mouse.Press(input);
-	if(keyboard_mouse.DrivingMode() != driving)
-		emit DrivingModeChanged();
+	if(keyboard_mouse.GetVehicleMode() != vehicle_mode)
+		emit VehicleModeChanged();
 	return changed;
 }
 

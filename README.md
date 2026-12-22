@@ -27,8 +27,20 @@ O programa não é assinado, então o Windows pode mostrar um aviso na primeira 
 | Clique no touchpad | Tab |
 | Deslizar no touchpad | Segurar G e mover o mouse |
 | **Modo direção** (liga e desliga) | V |
+| **Modo voo** (liga e desliga) | X |
 
-Com o **modo direção** ligado, W acelera (R2), S freia (L2) e A/D viram. Aperte V ao entrar no carro e de novo ao sair.
+### Carros, helicópteros e aviões
+
+Aperte a tecla do modo ao entrar no veículo e de novo ao sair. O mouse continua sendo a câmera.
+
+| Tecla | Modo direção (V) | Modo voo (X) |
+|---|---|---|
+| W / S | Acelerar / frear (R2 / L2) | Subir / descer, ou acelerar / frear o avião (R2 / L2) |
+| A / D | Virar (analógico esquerdo) | Girar para os lados (L1 / R1) |
+| Setas | Direcional | Inclinar (analógico esquerdo) |
+| I J K L | Analógico direito | Direcional |
+
+O modo voo segue os controles de jogos como GTA V. Outros jogos podem usar botões diferentes.
 
 **F9** solta e prende o mouse. **Ctrl+O** abre o menu, com as barras **Mouse** e **Aim** (mira). Tudo pode ser trocado em `Settings -> Keys`.
 

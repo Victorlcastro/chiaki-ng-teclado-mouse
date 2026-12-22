@@ -142,6 +142,8 @@ You can play without any controller. By default the keys below are used and the 
 
 Most games accelerate with `R2` and brake with `L2`. Press ++v++ (`Driving Mode`) when you enter a vehicle to do that with ++w++ and ++s++ while ++a++ and ++d++ steer. Press it again when you get out.
 
+For helicopters and planes, press ++x++ (`Flying Mode`): ++w++ and ++s++ are `R2` and `L2` (climb and descend, or throttle and brake), ++a++ and ++d++ are `L1` and `R1` (turn), and the arrow keys tilt with the left stick. The mouse still moves the camera, and ++i++ ++j++ ++k++ ++l++ replace the D-pad. This matches games like *Grand Theft Auto V*, others may use different buttons.
+
 The mouse is captured while the stream has the focus. ++f9++ releases it, ++f9++ or a click on the video captures it again. It's also released in the stream menu (++ctrl+o++) and when you switch to another window.
 
 If the camera doesn't feel right:

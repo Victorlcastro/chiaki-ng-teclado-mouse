@@ -2530,6 +2530,7 @@ QString Settings::GetChiakiControllerButtonName(int button)
 		case static_cast<int>(ControllerButtonExt::MOUSE_TO_TOUCHPAD) : return tr("Mouse To Touchpad");
 		case static_cast<int>(ControllerButtonExt::SLOW_WALK) : return tr("Slow Walk");
 		case static_cast<int>(ControllerButtonExt::DRIVING_MODE) : return tr("Driving Mode");
+		case static_cast<int>(ControllerButtonExt::FLYING_MODE) : return tr("Flying Mode");
 		default: return "Unknown";
 	}
 }
@@ -2567,6 +2568,7 @@ static const QMap<int, int> &DefaultKeyMapping()
 		{static_cast<int>(ControllerButtonExt::MOUSE_TO_TOUCHPAD), Qt::Key::Key_G},
 		{static_cast<int>(ControllerButtonExt::SLOW_WALK)        , Qt::Key::Key_CapsLock},
 		{static_cast<int>(ControllerButtonExt::DRIVING_MODE)     , Qt::Key::Key_V},
+		{static_cast<int>(ControllerButtonExt::FLYING_MODE)      , Qt::Key::Key_X},
 	};
 	return mapping;
 }
